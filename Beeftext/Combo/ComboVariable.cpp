@@ -258,15 +258,16 @@ QString evaluateComboVariable(QString const &variable, ECaseChange caseChange, Q
 QString evaluateInputVariable(QString const &variable, QMap<QString, QString> &knownInputVariables, bool &outCancelled) {
     // check if we already add the user input for the given description
     QString const description = variable.right(variable.size() - kInputVariable.size());
-    if (knownInputVariables.contains(description))
-        return knownInputVariables[description];
+    QString const name = VariableInputDialog::fieldName(description);
+    if (knownInputVariables.contains(name))
+        return knownInputVariables[name];
 
     // normally already filled by askInputVariables()
     if (!VariableInputDialog::run({ description }, knownInputVariables)) {
         outCancelled = true;
         return QString();
     }
-    return knownInputVariables[description];
+    return knownInputVariables[name];
 }
 
 
@@ -351,8 +352,15 @@ void listInputVariables(QString const &snippet, QSet<QString> &visited, QStringL
         if (isChoice || variable.startsWith(kInputVariable)) {
             // a choice is keyed by the whole variable, so the form can tell it apart from a text input
             QString const description = isChoice ? variable : variable.mid(kInputVariable.size());
-            if (!outDescriptions.contains(description))
+            // one field per name, and the first default given for it wins
+            QString const name = VariableInputDialog::fieldName(description);
+            qsizetype index = 0;
+            while (index < outDescriptions.size() && VariableInputDialog::fieldName(outDescriptions[index]) != name)
+                ++index;
+            if (index == outDescriptions.size())
                 outDescriptions.append(description);
+            else if (outDescriptions[index] == name)
+                outDescriptions[index] = description;
             continue;
         }
         static QRegularExpression const comboRx("^(combo|upper|lower|trim):");

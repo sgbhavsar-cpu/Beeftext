@@ -205,8 +205,10 @@ bool ComboManager::checkAndPerformComboSubstitution() {
     }
 
     VecSpCombo result;
+    QString const exe = getActiveExecutableFileName();
     for (SpCombo const &combo: comboList_)
-        if (combo && combo->isUsable() && combo->matchesForInput(currentText_))
+        if (combo && combo->isUsable() && combo->matchesForInput(currentText_)
+            && (!combo->group() || combo->group()->expandsIn(exe)))
             result.push_back(combo);
 
     if (result.empty()) {

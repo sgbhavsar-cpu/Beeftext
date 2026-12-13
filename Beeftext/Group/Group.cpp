@@ -20,6 +20,8 @@ QString const kPropDescription = "description"; ///< The JSON property name for 
 QString const kPropCreationDateTime = "creationDateTime"; ///< The JSON property name for the created date/time
 QString const kPropModificationDateTime = "modificationDateTime"; ///< The JSON property name for the modification date/time
 QString const kPropSuggestApps = "suggestApps"; ///< JSON property: apps where the group is suggested
+QString const kPropSecret = "secret"; ///< JSON property: mask snippets on screen
+QString const kPropLimitExpansion = "limitExpansion"; ///< JSON property: the app filter restricts expansion too
 QString const kPropEnabled = "enabled"; ///< The JSON property for the enabled/disabled state of the group
 }
 
@@ -49,6 +51,8 @@ Group::Group(QJsonObject const &object, qint32 formatVersion)
     (void) formatVersion; // avoid warning in MinGW. We will for sure use this variable later
     if (object.contains(kPropEnabled))
         enabled_ = object[kPropEnabled].toBool(true);
+    secret_ = object[kPropSecret].toBool(false);
+    limitExpansion_ = object[kPropLimitExpansion].toBool(false);
     for (QJsonValue const &v: object[kPropSuggestApps].toArray())
         suggestApps_.append(v.toString());
 }
@@ -136,6 +140,8 @@ QJsonObject Group::toJsonObject() const {
     result.insert(kPropCreationDateTime, creationDateTime_.toString(constants::kJsonExportDateFormat));
     result.insert(kPropModificationDateTime, modificationDateTime_.toString(constants::kJsonExportDateFormat));
     result.insert(kPropEnabled, enabled_);
+    result.insert(kPropSecret, secret_);
+    result.insert(kPropLimitExpansion, limitExpansion_);
     result.insert(kPropSuggestApps, QJsonArray::fromStringList(suggestApps_));
     return result;
 }

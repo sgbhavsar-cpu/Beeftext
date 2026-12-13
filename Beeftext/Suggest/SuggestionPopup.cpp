@@ -69,7 +69,7 @@ void SuggestionPopup::suggest(QString const &word) {
     this->clear();
     combos_.clear();
     for (auto const &h: hits.mid(0, prefs.suggestionMaxItems())) {
-        QString snippet = h->snippet().simplified();
+        QString snippet = h->displaySnippet().simplified();
         if (snippet.size() > 50)
             snippet = snippet.left(50) + "...";
         this->addItem(QString("%1   %2").arg(h->keyword(), snippet));

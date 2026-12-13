@@ -43,6 +43,7 @@ public slots:
     void onActionNewCombo(); ///< Slot for the 'Add Combo' action
 
 protected: // member functions
+    void showEvent(QShowEvent *event) override; ///< Refresh the usage summary
     bool eventFilter(QObject *object, QEvent *event) override; ///< Event filter to override the default behavior of double-click in the table view
 
 private: // member functions
@@ -84,6 +85,7 @@ private slots:
     void onMoveToGroupMenuTriggered(QAction const *action); ///< slot for the triggering of a action in the 'move' menu
 
 private: // data members
+    QLabel *labelUsage_ { nullptr }; ///< Total uses and typing time saved
     Ui::ComboTableWidget ui_; ///< The GUI for the frame
     QAction *actionCopySnippet_ { nullptr }; ///< The 'Copy Snippet' action.
     QAction *actionDeleteCombo_ { nullptr }; ///< The 'Delete Combo' action.

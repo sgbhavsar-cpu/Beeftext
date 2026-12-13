@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "ComboTableWidget.h"
+#include "Clipboard/ClipboardManager.h"
 #include "ComboImportDialog.h"
 #include "ComboManager.h"
 #include "ComboDialog.h"
@@ -212,6 +213,8 @@ void ComboTableWidget::setupTable() {
     verticalHeader->setDefaultSectionSize(verticalHeader->fontMetrics().height() + 10);
 
     this->resizeColumnsToContents();
+    labelUsage_ = new QLabel(this);
+    ui_.verticalLayout->addWidget(labelUsage_);
     ui_.tableComboList->viewport()->installEventFilter(this);
     // we install an event filter that override the default double-click behavior
 }
@@ -321,6 +324,15 @@ void ComboTableWidget::changeEvent(QEvent *event) {
 //****************************************************************************************************************************************************
 // 
 //****************************************************************************************************************************************************
+void ComboTableWidget::showEvent(QShowEvent *event) {
+    this->updateGui();
+    QWidget::showEvent(event);
+}
+
+
+//****************************************************************************************************************************************************
+//
+//****************************************************************************************************************************************************
 void ComboTableWidget::resizeColumnsToContents() const {
     QHeaderView *horizontalHeader = ui_.tableComboList->horizontalHeader();
     if (!horizontalHeader)
@@ -354,6 +366,16 @@ std::set<SpGroup> ComboTableWidget::groupsOfSelectedCombos() const {
 // 
 //****************************************************************************************************************************************************
 void ComboTableWidget::updateGui() const {
+    if (labelUsage_) {
+        qint64 uses = 0, saved = 0;
+        for (SpCombo const &combo: ComboManager::instance().comboListRef()) {
+            uses += combo->useCount();
+            saved += qint64(combo->useCount()) * qMax<qsizetype>(0, combo->snippet().size() - combo->keyword().size());
+        }
+        // ponytail: estimate assumes 200 typed characters per minute and ignores what variables expand to
+        labelUsage_->setText(tr("Expansions: %1  |  Characters saved: %2  |  Typing time saved: about %3 min")
+            .arg(uses).arg(saved).arg(saved / 200));
+    }
     qint32 const selectedCount = this->selectedComboCount();
     bool const listIsEmpty = (ComboManager::instance().comboListRef().size() == 0);
     bool const hasOneSelected = (1 == selectedCount);
@@ -528,7 +550,10 @@ void ComboTableWidget::onActionCopySnippet() {
     if (cancelled)
         return;
     text.remove(constants::kVariableRegExp); ///< Remove all remaining variables (#{cursor},  #{delay:},... )
-    QGuiApplication::clipboard()->setText(text);
+    if (combo->isSecret())
+        ClipboardManager::instance().setText(text); // kept out of the clipboard history
+    else
+        QGuiApplication::clipboard()->setText(text);
 }
 
 

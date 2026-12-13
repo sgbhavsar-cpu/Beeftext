@@ -244,6 +244,11 @@ bool ClipboardManagerDefault::setText(QString const &text) {
         bool const result = SetClipboardData(CF_UNICODETEXT, handle);
         if (!result)
             throw Exception();
+        // keep the text out of the Windows clipboard history and cloud sync
+        static UINT const excludeFormat = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+        if (HGLOBAL const marker = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD)))
+            if (!SetClipboardData(excludeFormat, marker))
+                GlobalFree(marker);
         return true;
     }
     catch (Exception const &) {

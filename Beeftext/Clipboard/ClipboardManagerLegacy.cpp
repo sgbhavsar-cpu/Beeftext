@@ -111,7 +111,11 @@ bool ClipboardManagerLegacy::setText(QString const &text) {
     QClipboard *clipboard = QApplication::clipboard();
     if (!clipboard)
         return false;
-    clipboard->setMimeData(mimeDataFromText(text));
+    QMimeData *const data = mimeDataFromText(text);
+    // keep the text out of the Windows clipboard history and cloud sync
+    data->setData(R"(application/x-qt-windows-mime;value="ExcludeClipboardContentFromMonitorProcessing")",
+        QByteArray(4, '\0'));
+    clipboard->setMimeData(data);
     return true;
 }
 

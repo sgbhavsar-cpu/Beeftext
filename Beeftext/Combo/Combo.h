@@ -70,6 +70,10 @@ public: // member functions
     bool isEnabled() const; ///< Check whether the combo is enabled
     bool isUsable() const; ///< Check if the combo is usable, i.e. if it is enabled and member of a group that is enabled.
     bool matchesForInput(QString const &input) const; ///< Check if the combo is a match for the given input
+    bool isSecret() const; ///< Is the combo in a secret group
+    QString displaySnippet() const; ///< The snippet, masked if the combo is secret
+    qint32 useCount() const { return useCount_; } ///< Number of times the combo was expanded
+    void setUseCount(qint32 count) { useCount_ = count; }
     bool performSubstitution(bool triggeredByPicker, QString const &typed = QString()); ///< Perform the combo substitution
     QJsonObject toJsonObject(bool includeGroup) const; ///< Serialize the combo in a JSon object
     void changeUuid(); ///< Get a new Uuid for the combo
@@ -98,6 +102,7 @@ private: // data member
     QDateTime creationDateTime_; ///< The date/time of creation of the combo
     QDateTime modificationDateTime_; ///< The date/time of the last modification of the combo
     QDateTime lastUseDateTime_; ///< The last use date/time
+    qint32 useCount_ { 0 }; ///< See useCount()
     bool enabled_ { true }; ///< Is the combo enabled
 };
 

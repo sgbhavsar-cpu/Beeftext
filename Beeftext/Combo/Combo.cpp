@@ -174,7 +174,25 @@ QString Combo::placeholderName() const {
 /// If the name is empty,
 //****************************************************************************************************************************************************
 QString Combo::displayName() const {
-    return name_.isEmpty() ? this->placeholderName() : name_;
+    if (!name_.isEmpty())
+        return name_;
+    return this->isSecret() ? QString("[%1]").arg(keyword_) : this->placeholderName();
+}
+
+
+//****************************************************************************************************************************************************
+/// \return true if the combo belongs to a secret group.
+//****************************************************************************************************************************************************
+bool Combo::isSecret() const {
+    return group_ && group_->secret();
+}
+
+
+//****************************************************************************************************************************************************
+/// \return The snippet as it can be shown on screen.
+//****************************************************************************************************************************************************
+QString Combo::displaySnippet() const {
+    return this->isSecret() ? QString(8, QChar(0x2022)) : snippet_;
 }
 
 
@@ -466,6 +484,7 @@ bool Combo::performSubstitution(bool triggeredByPicker, QString const &typed) {
     inputManager.setKeyboardHookEnabled(wasKeyboardHookEnabled);
 
     lastUseDateTime_ = QDateTime::currentDateTime();
+    ++useCount_;
     return true;
 }
 

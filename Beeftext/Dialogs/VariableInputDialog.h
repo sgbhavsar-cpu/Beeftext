@@ -29,7 +29,9 @@ protected: // member function
 
 public: // static member functions
     /// \brief Ask for all the values in one form. Values are added to outValues, keyed by description.
+    /// A text field is "Name" or "Name=default", a drop-down is "choice:a,b" or "choice:Label|a,b".
     static bool run(QStringList const &descriptions, QMap<QString, QString> &outValues);
+    static QString fieldName(QString const &description); ///< The key under which the value of a field is stored
 
 protected: // member functions
     void changeEvent(QEvent *) override; ///< Change event handler

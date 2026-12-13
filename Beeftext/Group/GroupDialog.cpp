@@ -46,6 +46,12 @@ GroupDialog::GroupDialog(SpGroup const &group, QString const &title, QWidget *pa
         int const row = gl->rowCount();
         gl->addWidget(new QLabel(tr("Suggest in apps:"), this), row, 0);
         gl->addWidget(editApps_, row, 1);
+        checkLimitExpansion_ = new QCheckBox(tr("Also expand keywords only in these apps"), this);
+        checkLimitExpansion_->setChecked(group->limitExpansion());
+        gl->addWidget(checkLimitExpansion_, row + 1, 1);
+        checkSecret_ = new QCheckBox(tr("Secret: hide snippets in lists and suggestions"), this);
+        checkSecret_->setChecked(group->secret());
+        gl->addWidget(checkSecret_, row + 2, 1);
     }
     ui_.editName->setText(group->name());
     ui_.editDescription->setPlainText(group->description());
@@ -67,6 +73,10 @@ void GroupDialog::onOK() {
         if (!a.trimmed().isEmpty())
             apps << a.trimmed();
     group_->setSuggestApps(apps);
+    if (checkSecret_ && checkLimitExpansion_) {
+        group_->setSecret(checkSecret_->isChecked());
+        group_->setLimitExpansion(checkLimitExpansion_->isChecked());
+    }
     this->accept();
 }
 

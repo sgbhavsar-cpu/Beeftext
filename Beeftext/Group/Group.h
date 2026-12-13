@@ -41,6 +41,11 @@ public: // member functions
     QStringList suggestApps() const { return suggestApps_; } ///< Wildcard exe names (e.g. code.exe) where the group is suggested; empty = everywhere
     void setSuggestApps(QStringList const &apps) { suggestApps_ = apps; this->touch(); }
     bool suggestedIn(QString const &exe) const; ///< Is the group suggested in this executable
+    bool secret() const { return secret_; } ///< Are the snippets of the group masked on screen
+    void setSecret(bool secret) { secret_ = secret; this->touch(); }
+    bool limitExpansion() const { return limitExpansion_; } ///< Does the app filter also restrict expansion
+    void setLimitExpansion(bool limit) { limitExpansion_ = limit; this->touch(); }
+    bool expandsIn(QString const &exe) const { return !limitExpansion_ || this->suggestedIn(exe); }
     QJsonObject toJsonObject() const; ///< Serialize the group in a JSon object
 
 public: // static functions
@@ -58,6 +63,8 @@ private: // data members
     QDateTime modificationDateTime_; ///< The last modification date/time of the group
     QStringList suggestApps_; ///< See suggestApps()
     bool enabled_ { true }; ///< Is the group enabled.
+    bool secret_ { false }; ///< See secret()
+    bool limitExpansion_ { false }; ///< See limitExpansion()
 };
 
 

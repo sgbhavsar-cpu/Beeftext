@@ -28,6 +28,7 @@ QString const kPropFileFormatVersion = "fileFormatVersion"; ///< The property na
 QString const kPropDateTimes = "dateTimes"; ///< The property name for the date/time.
 QString const kPropUuid = "uuid"; ///< The property name for uuid.
 QString const kPropDateTime = "dateTime"; ///< The property name for date/time.
+QString const kPropUseCount = "useCount"; ///< The property name for the number of uses.
 qint32 constexpr kFileFormatVersion = 1; ///< The file format version.
 
 
@@ -43,6 +44,7 @@ void parseDateTimeObject(ComboList &comboList, QJsonObject const &object) {
     if (it == comboList.end())
         return;
     SpCombo const combo = *it;
+    combo->setUseCount(object[kPropUseCount].toInt(0));
     QString const dateStr = object[kPropDateTime].toString(QString());
     if (dateStr.isEmpty())
         return;
@@ -119,6 +121,7 @@ void saveComboLastUseDateTimes(ComboList const &comboList) {
             QJsonObject object;
             object.insert(kPropUuid, combo->uuid().toString());
             object.insert(kPropDateTime, combo->lastUseDateTime().toString(constants::kJsonExportDateFormat));
+            object.insert(kPropUseCount, combo->useCount());
             dateTimes.append(object);
         }
         rootObject.insert(kPropDateTimes, dateTimes);

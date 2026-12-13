@@ -41,6 +41,8 @@ private:  // member functions
 
 private: // data members
     QLineEdit *editApps_ { nullptr }; ///< Suggestion app filter
+    QCheckBox *checkLimitExpansion_ { nullptr }; ///< Restrict expansion to the filtered apps
+    QCheckBox *checkSecret_ { nullptr }; ///< Mask the snippets of the group
     Ui::GroupDialog ui_; ///< The GUI for the dialog
     SpGroup group_; ///< The group
 };
