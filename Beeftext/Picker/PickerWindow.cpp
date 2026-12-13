@@ -9,9 +9,12 @@
 
 #include "stdafx.h"
 #include "PickerWindow.h"
+#include "Suggest/SuggestionPopup.h"
 #include "PickerItemDelegate.h"
 #include "Emoji/EmojiManager.h"
 #include "Combo/ComboManager.h"
+#include "Combo/ComboDialog.h"
+#include "InputManager.h"
 #include "Clipboard/ClipboardManager.h"
 #include "Preferences/PreferencesManager.h"
 #include "BeeftextUtils.h"
@@ -22,24 +25,100 @@
 
 
 //****************************************************************************************************************************************************
+/// \brief Open the 'New Combo' dialog with the given text as the snippet, and save the combo if validated.
+//****************************************************************************************************************************************************
+void newComboWithSnippet(QString const &snippet) {
+    ComboManager &comboManager = ComboManager::instance();
+    GroupList &groups = comboManager.groupListRef();
+    groups.ensureNotEmpty();
+    SpCombo const combo = Combo::create();
+    combo->setGroup(groups[0]);
+    combo->setSnippet(snippet);
+    QTimer::singleShot(0, qApp, [] { // runs once the dialog is up, to bring it to the front
+        if (QWidget *dialog = QApplication::activeModalWidget()) {
+            dialog->raise();
+            dialog->activateWindow();
+        }
+    });
+    if (!ComboDialog::run(combo, QObject::tr("New Combo")))
+        return;
+    QString errorMessage = QObject::tr("The combo could not be added to the list.");
+    if (!comboManager.comboListRef().append(combo) || !comboManager.saveComboListToFile(&errorMessage))
+        QMessageBox::critical(nullptr, QObject::tr("Error"), errorMessage);
+}
+
+
+//****************************************************************************************************************************************************
+/// \brief Copy the selection of the active application and create a combo from it.
+//****************************************************************************************************************************************************
+void newComboFromSelection() {
+    static bool busy = false;
+    if (busy || isBeeftextTheForegroundApplication())
+        return;
+    // wait for the hotkey to be released, so its modifiers do not mix with the copy shortcut
+    for (int const key: { VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN })
+        if (GetAsyncKeyState(key) & 0x8000) {
+            QTimer::singleShot(20, qApp, &newComboFromSelection);
+            return;
+        }
+    busy = true;
+    SuggestionPopup::instance().dismiss();
+    ClipboardManager &clipboard = ClipboardManager::instance();
+    clipboard.backupClipboard();
+    clipboard.clearClipboard(); // so that an empty selection does not pick up the previous content
+    InputManager &inputManager = InputManager::instance();
+    bool const wasKeyboardHookEnabled = inputManager.setKeyboardHookEnabled(false);
+    // Ctrl+Insert rather than Ctrl+C: in a terminal, Ctrl+C would interrupt the running program
+    renderShortcut(std::make_shared<Shortcut>(Qt::ControlModifier, Qt::Key_Insert));
+    inputManager.setKeyboardHookEnabled(wasKeyboardHookEnabled);
+
+    QTimer::singleShot(250, qApp, [] { // leave the application time to fill the clipboard
+        ClipboardManager &cb = ClipboardManager::instance();
+        QString text = cb.text();
+        cb.restoreClipboard();
+        newComboWithSnippet(text.replace("\r\n", "\n"));
+        busy = false;
+    });
+}
+
+
+//****************************************************************************************************************************************************
+/// \brief Register the 'new combo from selection' hotkey.
+/// \note ponytail: fixed to Ctrl+Alt+Shift+N, add a preference if it clashes with something.
+//****************************************************************************************************************************************************
+void registerNewComboShortcut() {
+    KeyboardMapper &mapper = KeyboardMapper::instance();
+    xmilib::GlobalShortcut const *sc = xmilib::GlobalShortcutManager::instance().create(
+        mapper.qtModifiersToNativeModifiers(Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier),
+        mapper.qtKeyToVirtualKeyCode(Qt::Key_N));
+    if (sc)
+        QObject::connect(sc, &xmilib::GlobalShortcut::triggered, &newComboFromSelection);
+    else
+        globals::debugLog().addWarning("The 'new combo from selection' shortcut (Ctrl+Alt+Shift+N) could not be registered.");
+}
+
+
+//****************************************************************************************************************************************************
 /// \return true if the preference was successfully applied
 //****************************************************************************************************************************************************
 bool applyComboPickerPreferences() {
     xmilib::GlobalShortcutManager &scManager = xmilib::GlobalShortcutManager::instance();
     PreferencesManager const &prefs = PreferencesManager::instance();
     scManager.reset();
-    if (!prefs.comboPickerEnabled())
+    if (!prefs.comboPickerEnabled()) {
+        registerNewComboShortcut();
         return true;
+    }
 
     SpShortcut shortcut = prefs.comboPickerShortcut();
     if (!shortcut)
         shortcut = prefs.defaultComboPickerShortcut();
     KeyboardMapper &mapper = KeyboardMapper::instance();
     xmilib::GlobalShortcut const *sc = scManager.create(mapper.qtModifiersToNativeModifiers(shortcut->keyboardModifiers()), mapper.qtKeyToVirtualKeyCode(shortcut->key()));
-    if (!sc)
-        return false;
-    QObject::connect(sc, &xmilib::GlobalShortcut::triggered, []() { showComboPickerWindow(); });
-    return true;
+    if (sc)
+        QObject::connect(sc, &xmilib::GlobalShortcut::triggered, []() { showComboPickerWindow(); });
+    registerNewComboShortcut(); // after the picker, so that a clash does not disable the picker
+    return sc != nullptr;
 }
 
 
@@ -185,6 +264,7 @@ void PickerWindow::changeEvent(QEvent *event) {
 //
 //****************************************************************************************************************************************************
 void PickerWindow::showEvent(QShowEvent *) {
+    SuggestionPopup::instance().dismiss(); // it would sit on top and steal Enter / arrow keys
     ui_.editSearch->setText(QString());
     model_.resetModel(); // forces a sort
     this->selectItemAtIndex(0);

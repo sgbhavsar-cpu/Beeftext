@@ -203,8 +203,10 @@ void removeFileMarkedForDeletion() {
 //****************************************************************************************************************************************************
 void setupPickerWindowShortcut() {
     PreferencesManager const &prefs = PreferencesManager::instance();
-    if (!prefs.comboPickerEnabled())
+    if (!prefs.comboPickerEnabled()) {
+        applyComboPickerPreferences(); // still registers the other hotkeys
         return;
+    }
 
     SpShortcut shortcut = prefs.comboPickerShortcut();
     if (!shortcut)

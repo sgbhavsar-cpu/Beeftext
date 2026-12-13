@@ -38,6 +38,9 @@ public: // member functions
     void setDescription(QString const &description); ///< Set the description of the group
     bool enabled() const; ///< Set the enabled/disabled state of the group.
     void setEnabled(bool enable); ///< Get the enabled/disabled state of the group.
+    QStringList suggestApps() const { return suggestApps_; } ///< Wildcard exe names (e.g. code.exe) where the group is suggested; empty = everywhere
+    void setSuggestApps(QStringList const &apps) { suggestApps_ = apps; this->touch(); }
+    bool suggestedIn(QString const &exe) const; ///< Is the group suggested in this executable
     QJsonObject toJsonObject() const; ///< Serialize the group in a JSon object
 
 public: // static functions
@@ -53,6 +56,7 @@ private: // data members
     QString description_; ///< The description of the group
     QDateTime creationDateTime_; ///< The creation date/time of the group
     QDateTime modificationDateTime_; ///< The last modification date/time of the group
+    QStringList suggestApps_; ///< See suggestApps()
     bool enabled_ { true }; ///< Is the group enabled.
 };
 

@@ -37,6 +37,7 @@ private slots:
     void onImport(); ///< Slot for the 'Import' button.
 
 private: // member functions
+    void setupSidebar(); ///< Replace the tab bar by a sidebar with search
     bool validateInput(); ///< Check that the values for the dialog are consistent.
     void changeEvent(QEvent *) override; ///< Change event handler.
 

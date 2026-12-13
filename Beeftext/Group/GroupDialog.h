@@ -40,6 +40,7 @@ private:  // member functions
     void updateGui() const; ///< Update the GUI state
 
 private: // data members
+    QLineEdit *editApps_ { nullptr }; ///< Suggestion app filter
     Ui::GroupDialog ui_; ///< The GUI for the dialog
     SpGroup group_; ///< The group
 };

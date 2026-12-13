@@ -71,6 +71,7 @@ private slots:
     void onActionSelectAll(); ///< Slot for the 'Select All' action
     void onActionDeselectAll(); ///< Slot for the 'Deselect All' action
     void onActionEnableDisableCombo(); ///< Slot for the 'Enable/Disable' action
+    void onActionMakeCaseInsensitive(); ///< Slot for the 'Make Case-Insensitive' action
     void onActionExportCombo(); ///< Slot for the 'Export Combo' action
     void onActionExportAllCombos(); ///< Slot for the 'Export All Combos' action
     void onActionImportCombos(); ///< Slot for the 'Import Combos' action
@@ -90,6 +91,7 @@ private: // data members
     QAction *actionDuplicateCombo_ { nullptr }; ///< The 'Duplicate Combo' action.
     QAction *actionEditCombo_ { nullptr }; ///< The 'Edit Combo' action.
     QAction *actionEnableDisableCombo_ { nullptr }; ///< The 'Enable/Disable Combo' action.
+    QAction *actionMakeCaseInsensitive_ { nullptr }; ///< The 'Make Case-Insensitive' action.
     QAction *actionNewCombo_ { nullptr }; ///< The 'New Combo' action.
     QAction *actionSelectAll_ { nullptr }; ///< The 'Select All' action.
     QAction *actionExportAllCombos_ { nullptr }; ///< The 'Export All Combos' action.

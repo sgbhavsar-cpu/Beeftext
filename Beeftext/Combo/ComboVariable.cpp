@@ -11,6 +11,7 @@
 #include "Preferences/PreferencesManager.h"
 #include "Clipboard/ClipboardManager.h"
 #include "BeeftextGlobals.h"
+#include "BeeftextConstants.h"
 #include <XMiLib/RandomNumberGenerator.h>
 #include <XMiLib/Exception.h>
 
@@ -27,6 +28,7 @@ enum class ECaseChange {
 
 QString const kCustomDateTimeVariable = "dateTime:"; ///< The dateTime variable.
 QString const kInputVariable = "input:"; ///< The input variable.
+QString const kChoiceVariable = "choice:"; ///< The choice variable, a drop-down list in the input form.
 QString const kEnvVarVariable = "envVar:"; ///< The envVar variable.
 QString const kPowershellVariable = "powershell:"; ///< The execute variable.
 
@@ -259,14 +261,12 @@ QString evaluateInputVariable(QString const &variable, QMap<QString, QString> &k
     if (knownInputVariables.contains(description))
         return knownInputVariables[description];
 
-    QString result;
-    if (!VariableInputDialog::run(resolveEscapingInVariableParameter(description), result)) {
+    // normally already filled by askInputVariables()
+    if (!VariableInputDialog::run({ description }, knownInputVariables)) {
         outCancelled = true;
         return QString();
     }
-    knownInputVariables.insert(description, result); // add the new input to the list of known ones
-    return result;
-
+    return knownInputVariables[description];
 }
 
 
@@ -334,6 +334,55 @@ QString evaluatePowershellVariable(QString const &variable) {
 }
 
 
+//****************************************************************************************************************************************************
+/// \brief List the descriptions of the #{input:} variables of a snippet, following combo references.
+///
+/// \param[in] snippet The snippet.
+/// \param[in,out] visited The combos already explored, to avoid endless recursion.
+/// \param[in,out] outDescriptions The descriptions, in order of appearance, without duplicates.
+/// \note ponytail: if several combos share a referenced keyword, the fields of all of them are asked.
+//****************************************************************************************************************************************************
+void listInputVariables(QString const &snippet, QSet<QString> &visited, QStringList &outDescriptions) {
+    QRegularExpressionMatchIterator it = constants::kVariableRegExp.globalMatch(snippet);
+    while (it.hasNext()) {
+        QString variable = it.next().captured(1);
+        variable.replace("\\}", "}");
+        bool const isChoice = variable.startsWith(kChoiceVariable);
+        if (isChoice || variable.startsWith(kInputVariable)) {
+            // a choice is keyed by the whole variable, so the form can tell it apart from a text input
+            QString const description = isChoice ? variable : variable.mid(kInputVariable.size());
+            if (!outDescriptions.contains(description))
+                outDescriptions.append(description);
+            continue;
+        }
+        static QRegularExpression const comboRx("^(combo|upper|lower|trim):");
+        QRegularExpressionMatch const match = comboRx.match(variable);
+        if (!match.hasMatch())
+            continue;
+        QString const keyword = resolveEscapingInVariableParameter(variable.mid(match.capturedLength(0)));
+        if (visited.contains(keyword))
+            continue;
+        visited.insert(keyword);
+        for (SpCombo const &combo: ComboManager::instance().comboListRef())
+            if (combo->keyword() == keyword)
+                listInputVariables(combo->snippet(), visited, outDescriptions);
+    }
+}
+
+
+}
+
+
+//****************************************************************************************************************************************************
+/// \param[in] snippet The snippet.
+/// \param[in,out] knownInputVariables Receives the values.
+/// \param[out] outCancelled Was the form cancelled by the user.
+//****************************************************************************************************************************************************
+void askInputVariables(QString const &snippet, QMap<QString, QString> &knownInputVariables, bool &outCancelled) {
+    QSet<QString> visited;
+    QStringList descriptions;
+    listInputVariables(snippet, visited, descriptions);
+    outCancelled = !descriptions.isEmpty() && !VariableInputDialog::run(descriptions, knownInputVariables);
 }
 
 
@@ -383,6 +432,15 @@ QString evaluateVariable(QString const &variable, QSet<QString> const &forbidden
 
     if (variable.startsWith(kInputVariable))
         return evaluateInputVariable(variable, knownInputVariables, outCancelled);
+
+    if (variable.startsWith(kChoiceVariable)) {
+        if (!knownInputVariables.contains(variable) &&
+            !VariableInputDialog::run({ variable }, knownInputVariables)) {
+            outCancelled = true;
+            return QString();
+        }
+        return knownInputVariables[variable];
+    }
 
     if (variable.startsWith(kEnvVarVariable))
         return evaluateEnvVarVariable(variable);

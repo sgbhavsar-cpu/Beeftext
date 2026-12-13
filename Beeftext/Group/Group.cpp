@@ -19,6 +19,7 @@ QString const kPropName = "name"; ///< The JSON property name for the name
 QString const kPropDescription = "description"; ///< The JSON property name for the description
 QString const kPropCreationDateTime = "creationDateTime"; ///< The JSON property name for the created date/time
 QString const kPropModificationDateTime = "modificationDateTime"; ///< The JSON property name for the modification date/time
+QString const kPropSuggestApps = "suggestApps"; ///< JSON property: apps where the group is suggested
 QString const kPropEnabled = "enabled"; ///< The JSON property for the enabled/disabled state of the group
 }
 
@@ -48,6 +49,8 @@ Group::Group(QJsonObject const &object, qint32 formatVersion)
     (void) formatVersion; // avoid warning in MinGW. We will for sure use this variable later
     if (object.contains(kPropEnabled))
         enabled_ = object[kPropEnabled].toBool(true);
+    for (QJsonValue const &v: object[kPropSuggestApps].toArray())
+        suggestApps_.append(v.toString());
 }
 
 
@@ -133,6 +136,7 @@ QJsonObject Group::toJsonObject() const {
     result.insert(kPropCreationDateTime, creationDateTime_.toString(constants::kJsonExportDateFormat));
     result.insert(kPropModificationDateTime, modificationDateTime_.toString(constants::kJsonExportDateFormat));
     result.insert(kPropEnabled, enabled_);
+    result.insert(kPropSuggestApps, QJsonArray::fromStringList(suggestApps_));
     return result;
 }
 
@@ -163,3 +167,15 @@ void Group::touch() {
 }
 
 
+//****************************************************************************************************************************************************
+/// \param[in] exe The executable file name of the active application.
+/// eturn true if the group should be suggested in that application.
+//****************************************************************************************************************************************************
+bool Group::suggestedIn(QString const &exe) const {
+    if (suggestApps_.isEmpty())
+        return true;
+    for (QString const &p: suggestApps_)
+        if (QRegularExpression::fromWildcard(p.trimmed(), Qt::CaseInsensitive).match(exe).hasMatch())
+            return true;
+    return false;
+}

@@ -15,6 +15,7 @@
 #include "BeeftextGlobals.h"
 #include "BeeftextUtils.h"
 #include "KeyboardMapper.h"
+#include "Suggest/SuggestionPopup.h"
 #include <XMiLib/Exception.h>
 
 
@@ -22,6 +23,57 @@ using namespace xmilib;
 
 
 namespace {
+
+quint32 gSwallowedKey = 0; ///< Key swallowed on key-down (suggestion popup, undo), its key-up is swallowed too
+
+
+struct Undo {
+    QString restoreText; ///< What the user had typed, empty when there is nothing to undo
+    qint32 eraseCount { 0 }; ///< Number of characters inserted by the expansion
+    qint32 cursorShift { 0 }; ///< How far left the cursor was moved after the insertion
+    HWND window { nullptr }; ///< The window the expansion happened in
+} gUndo;
+
+
+//****************************************************************************************************************************************************
+/// \brief Remove the last expansion and type back what triggered it.
+//****************************************************************************************************************************************************
+void performUndo(Undo const &undo) {
+    InputManager &inputManager = InputManager::instance();
+    bool const wasKeyboardHookEnabled = inputManager.setKeyboardHookEnabled(false);
+    moveCursorRight(undo.cursorShift);
+    eraseChars(undo.eraseCount);
+    insertTextByTyping(undo.restoreText); // typed, not pasted: does not touch the clipboard
+    inputManager.setKeyboardHookEnabled(wasKeyboardHookEnabled);
+}
+
+
+//****************************************************************************************************************************************************
+/// \brief Handle a key press while an undo may be armed. Any key but a modifier disarms it.
+///
+/// \param[in] vk The virtual key code.
+/// \return true if the key was a Backspace that triggered the undo and must be swallowed.
+//****************************************************************************************************************************************************
+bool handleUndoKey(quint32 vk) {
+    if (gUndo.restoreText.isEmpty())
+        return false;
+    switch (vk) {
+    case VK_SHIFT: case VK_LSHIFT: case VK_RSHIFT: case VK_CONTROL: case VK_LCONTROL: case VK_RCONTROL:
+    case VK_MENU: case VK_LMENU: case VK_RMENU: case VK_LWIN: case VK_RWIN:
+        return false;
+    default:
+        break;
+    }
+    Undo const undo = gUndo;
+    gUndo = Undo();
+    if (vk != VK_BACK || undo.window != GetForegroundWindow())
+        return false;
+    for (int const mod: { VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN })
+        if (GetAsyncKeyState(mod) & 0x8000)
+            return false;
+    QTimer::singleShot(0, &InputManager::instance(), [undo] { performUndo(undo); }); // not from inside the hook
+    return true;
+}
 
 qint32 constexpr kTextBufferSize = 10;
 ///< The size of the buffer that will receive the text resulting from the processing of the key stroke
@@ -121,8 +173,13 @@ LRESULT CALLBACK InputManager::keyboardProcedure(int nCode, WPARAM wParam, LPARA
     if (processListManager.filter(getActiveExecutableFileName()))
         return CallNextHookEx(nullptr, nCode, wParam, lParam); // The active app is listed as excluded
 
-    if ((WM_KEYDOWN != wParam) && (WM_SYSKEYDOWN != wParam))
+    if ((WM_KEYDOWN != wParam) && (WM_SYSKEYDOWN != wParam)) {
+        if (WM_KEYUP == wParam && lParam && reinterpret_cast<KBDLLHOOKSTRUCT *>(lParam)->vkCode == gSwallowedKey) {
+            gSwallowedKey = 0;
+            return 1;
+        }
         return CallNextHookEx(nullptr, nCode, wParam, lParam);
+    }
     KeyStroke keyStroke = { 0, 0, { 0 }};
     KBDLLHOOKSTRUCT const *keyEvent = reinterpret_cast<KBDLLHOOKSTRUCT *>(lParam); // NOLINT(performance-no-int-to-ptr)
     if (!keyEvent)
@@ -133,6 +190,17 @@ LRESULT CALLBACK InputManager::keyboardProcedure(int nCode, WPARAM wParam, LPARA
 
     if (!PreferencesManager::instance().beeftextEnabled())
         return CallNextHookEx(nullptr, nCode, wParam, lParam);
+
+    if (handleUndoKey(keyEvent->vkCode)) {
+        gSwallowedKey = keyEvent->vkCode;
+        return 1;
+    }
+
+    // while the suggestion popup shows, it owns the navigation keys (and we swallow their key-up too)
+    if (SuggestionPopup::instance().handleKey(keyEvent->vkCode)) {
+        gSwallowedKey = keyEvent->vkCode;
+        return 1;
+    }
 
     // we ignore shift / caps lock key events
     if ((keyEvent->vkCode == VK_LSHIFT) || (keyEvent->vkCode == VK_RSHIFT) || (keyEvent->vkCode == VK_CAPITAL))
@@ -351,6 +419,7 @@ QString InputManager::processKeyLegacy(KeyStroke const &keyStroke, bool &outIsDe
 // 
 //****************************************************************************************************************************************************
 void InputManager::onMouseClickEvent(int, WPARAM, LPARAM) {
+    gUndo = Undo();
     emit comboBreakerTyped();
 }
 
@@ -398,6 +467,16 @@ bool InputManager::setKeyboardHookEnabled(bool enabled) {
     else
         this->disableKeyboardHook();
     return result;
+}
+
+
+//****************************************************************************************************************************************************
+/// \param[in] restoreText The text to type back.
+/// \param[in] eraseCount The number of characters to erase.
+/// \param[in] cursorShift The number of positions the cursor was moved left.
+//****************************************************************************************************************************************************
+void InputManager::setUndo(QString const &restoreText, qint32 eraseCount, qint32 cursorShift) {
+    gUndo = { restoreText, eraseCount, cursorShift, GetForegroundWindow() };
 }
 
 

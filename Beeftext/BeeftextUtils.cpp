@@ -334,6 +334,21 @@ void moveCursorLeft(qint32 count) {
 
 
 //****************************************************************************************************************************************************
+/// \note This function does not disable the keyboard hook before operating.
+///
+/// \param[in] count The number of characters to move by
+//****************************************************************************************************************************************************
+void moveCursorRight(qint32 count) {
+    if (count < 1)
+        return;
+    QList<quint16> const pressedModifiers = backupAndReleaseModifierKeys(); ///< We artificially depress the current modifier keys
+    for (qint32 i = 0; i < count; ++i)
+        synthesizeKeyDownAndUp(VK_RIGHT);
+    restoreModifierKeys(pressedModifiers);
+}
+
+
+//****************************************************************************************************************************************************
 /// \param[in] charCount The number of characters to substitute.
 /// \param[in] newText The new text.
 /// \param[in] cursorPos The position of the cursor in the new text. The value is -1 if the cursor does not need

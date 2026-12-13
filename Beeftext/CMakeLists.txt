@@ -42,7 +42,7 @@ add_custom_target(translations
    powershell.exe -ExecutionPolicy Bypass -NoProfile -NonInteractive -command \"${TRANS_SRC_DIR} ${TRANS_DST_DIR}\" >NUL
 )
 
-add_executable(Beeftext
+add_executable(Beeftext WIN32 # GUI subsystem: no console window on launch
    AutoStart.cpp
    AutoStart.h
    BeeftextConstants.cpp
@@ -145,6 +145,8 @@ add_executable(Beeftext
    LastUse/ComboLastUseFile.h
    LastUse/EmojiLastUseFile.cpp
    LastUse/EmojiLastUseFile.h
+   Suggest/SuggestionPopup.cpp
+   Suggest/SuggestionPopup.h
    Picker/PickerItemDelegate.cpp
    Picker/PickerItemDelegate.h
    Picker/PickerModel.cpp
@@ -157,6 +159,7 @@ add_executable(Beeftext
    Picker/PickerWindowMoverResizer.cpp
    Picker/PickerWindowMoverResizer.h
    Preferences/Panes/PrefPane.h
+   Preferences/Panes/PrefPaneSuggestions.h
    Preferences/Panes/PrefPaneAdvanced.cpp
    Preferences/Panes/PrefPaneAdvanced.h
    Preferences/Panes/PrefPaneAdvanced.ui

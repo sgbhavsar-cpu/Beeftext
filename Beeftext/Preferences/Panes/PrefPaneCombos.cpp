@@ -159,7 +159,7 @@ void PrefPaneCombos::onChangeDefaultCaseSensitivity() const {
 void PrefPaneCombos::onCheckEnablePickerWindow(bool checked) {
     prefs_.setComboPickerEnabled(checked);
     if (!checked) {
-        xmilib::GlobalShortcutManager::instance().reset();
+        applyComboPickerPreferences(); // unregisters the picker shortcut, keeps the other hotkeys
         this->updateGui();
         return;
     }

@@ -108,6 +108,13 @@ public: // member functions
     void setDelayBetweenKeystrokesMs(qint32 value) const; ///< Set the 'delay between keystrokes'
     static qint32 minDelayBetweenKeystrokesMs(); ///< Get the minimum value for the 'delay between keystrokes' preference.
     static qint32 maxDelayBetweenKeystrokesMs(); ///< Get the maximum value for the 'delay between keystrokes' preference.
+    // Autocomplete suggestions (ponytail: not part of JSON export/import)
+    bool suggestionsEnabled() const { return settings_->value("SuggestionsEnabled", true).toBool(); }
+    void setSuggestionsEnabled(bool v) const { settings_->setValue("SuggestionsEnabled", v); }
+    qint32 suggestionMinChars() const { return qBound(2, settings_->value("SuggestionMinChars", 3).toInt(), 10); }
+    void setSuggestionMinChars(qint32 v) const { settings_->setValue("SuggestionMinChars", v); }
+    qint32 suggestionMaxItems() const { return qBound(3, settings_->value("SuggestionMaxItems", 8).toInt(), 15); }
+    void setSuggestionMaxItems(qint32 v) const { settings_->setValue("SuggestionMaxItems", v); }
     bool comboPickerEnabled() const; ///< Get the value for the 'Combo picker enabled'  preference.
     void setComboPickerEnabled(bool value) const; ///< Set the value for the 'Combo picker enabled'  preference.
     void setComboPickerShortcut(SpShortcut const &shortcut) const; ///< Set the combo picker shortcut.

@@ -403,7 +403,7 @@ qint32 computeCursorLeftShift(QString const &str) {
 /// \return true if the substitution was actually performed (it could a been cancelled, for instance by the user
 /// dismissing a variable input dialog.
 //****************************************************************************************************************************************************
-bool Combo::performSubstitution(bool triggeredByPicker) {
+bool Combo::performSubstitution(bool triggeredByPicker, QString const &typed) {
     bool cancelled = false;
     QMap<QString, QString> knownInputVariables;
     QSet<QString> const forbiddenSubcombos;
@@ -429,18 +429,35 @@ bool Combo::performSubstitution(bool triggeredByPicker) {
         // we erase the combo
         bool const triggersOnSpace = prefs.useAutomaticSubstitution() && prefs.comboTriggersOnSpace();
 
-        if (!triggeredByPicker)
+        if (!typed.isEmpty())
+            eraseChars(qint32(typed.size())); // suggestion popup: erase exactly what was typed
+        else if (!triggeredByPicker)
             eraseChars(qMax<qint32>(qint32(keyword_.size()) + (triggersOnSpace ? 1 : 0), 0));
 
         // we split the snippets into fragments and render them
         ListSpSnippetFragment fragments = splitStringIntoSnippetFragments(newText);
-        if ((!triggeredByPicker) && (triggersOnSpace && prefs.keepFinalSpaceCharacter()))
+        if ((!triggeredByPicker) && typed.isEmpty() && (triggersOnSpace && prefs.keepFinalSpaceCharacter()))
             fragments.push_back(std::make_shared<TextSnippetFragment>(QString(" ")));
         renderSnippetFragmentList(fragments);
 
         // Position the cursor if needed by typing the right amount of left keystrokes.
         if (cursorLShift > 0)
             moveCursorLeft(cursorLShift);
+
+        // arm Backspace undo. #{key:} and #{shortcut:} have unknown effects, so those snippets cannot be undone
+        QRegularExpression const unknownEffect(QString("(%1)|(%2)").arg(constants::kKeyVariableRegExpStr,
+            constants::kShortcutVariableRegExpStr));
+        if (!triggeredByPicker && !newText.contains(unknownEffect)) {
+            QString inserted = newText;
+            inserted.remove(QRegularExpression(constants::kDelayVariableRegExpStr)).remove('\r');
+            QString restore = typed;
+            qint32 count = printableCharacterCount(inserted);
+            if (restore.isEmpty()) {
+                restore = keyword_ + (triggersOnSpace ? " " : "");
+                count += (triggersOnSpace && prefs.keepFinalSpaceCharacter()) ? 1 : 0;
+            }
+            inputManager.setUndo(restore, count, qMax<qint32>(0, cursorLShift));
+        }
     }
     catch (Exception const &) {
         inputManager.setKeyboardHookEnabled(wasKeyboardHookEnabled);
@@ -552,6 +569,12 @@ QString Combo::evaluatedSnippet(bool &outCancelled, QSet<QString> const &forbidd
     outCancelled = false;
     QString remainingText = snippet_;
     QString result;
+
+    if (forbiddenSubCombos.isEmpty()) { // top level only, sub-combos reuse the values
+        askInputVariables(snippet_, knownInputVariables, outCancelled);
+        if (outCancelled)
+            return QString();
+    }
 
     while (true) {
         QRegularExpressionMatch match = constants::kVariableRegExp.match(remainingText);

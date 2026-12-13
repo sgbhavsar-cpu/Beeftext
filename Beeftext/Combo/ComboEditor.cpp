@@ -96,6 +96,8 @@ QMenu *ComboEditor::createComboVariableMenu() {
     menu->addAction(action);
     action = new QAction(tr("User &Input"), this);
     connect(action, &QAction::triggered, [this]() { this->insertTextInSnippetEdit("#{input:}", true); });
+    action = menu->addAction(tr("Dropdown choice"));
+    connect(action, &QAction::triggered, [this]() { this->insertTextInSnippetEdit("#{choice:}", true); });
     menu->addAction(action);
 
     menu->addSeparator();

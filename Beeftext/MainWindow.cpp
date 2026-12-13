@@ -323,7 +323,7 @@ void MainWindow::onActionBackup() {
     QString folder = PreferencesManager::instance().lastComboImportExportPath();
     if (!QFileInfo(folder).isDir())
         folder = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
-    QString const path = QFileDialog::getSaveFileName(this, tr("Backup"), QDir(folder).absoluteFilePath(QString("Beeftext.%1").arg(constants::backupFileExtension)), globals::backupFileDialogFilter());
+    QString const path = QFileDialog::getSaveFileName(this, tr("Backup"), QDir(folder).absoluteFilePath(QString("Beeftext_%1.%2").arg(QDate::currentDate().toString("yyyyMMdd"), constants::backupFileExtension)), globals::backupFileDialogFilter());
     if (path.isEmpty())
         return;
     QString errMsg;

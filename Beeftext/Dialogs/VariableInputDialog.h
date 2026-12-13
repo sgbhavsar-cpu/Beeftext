@@ -14,10 +14,10 @@
 //****************************************************************************************************************************************************
 /// \brief A dialog class for interactively providing the value of a variable
 //****************************************************************************************************************************************************
-class VariableInputDialog : public QInputDialog {
+class VariableInputDialog : public QDialog {
 Q_OBJECT
 public: // member functions
-    explicit VariableInputDialog(QString const &description); ///< Default constructor
+    explicit VariableInputDialog(QStringList const &descriptions); ///< Default constructor
     VariableInputDialog(VariableInputDialog const &) = delete; ///< Disabled copy-constructor
     VariableInputDialog(VariableInputDialog &&) = delete; ///< Disabled assignment copy-constructor
     ~VariableInputDialog() override = default; ///< Destructor
@@ -28,10 +28,14 @@ protected: // member function
     void showEvent(QShowEvent *event) override; ///< Callback for the show event
 
 public: // static member functions
-    static bool run(QString const &description, QString &outUserInput); ///< Run the dialog
+    /// \brief Ask for all the values in one form. Values are added to outValues, keyed by description.
+    static bool run(QStringList const &descriptions, QMap<QString, QString> &outValues);
 
 protected: // member functions
     void changeEvent(QEvent *) override; ///< Change event handler
+
+private: // data members
+    QList<QWidget *> edits_; ///< QLineEdit or QComboBox, one per description, same order
 };
 
 

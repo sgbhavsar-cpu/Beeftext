@@ -38,6 +38,15 @@ GroupDialog::GroupDialog(SpGroup const &group, QString const &title, QWidget *pa
     connect(ui_.buttonCancel, &QPushButton::clicked, this, &GroupDialog::reject);
     connect(ui_.editName, &QLineEdit::textChanged, this, &GroupDialog::onNameChanged);
 
+    QGridLayout *gl = ui_.gridLayout_2;
+    editApps_ = new QLineEdit(this);
+    editApps_->setPlaceholderText(tr("e.g. code.exe, chrome*  (empty = all applications)"));
+    editApps_->setText(group->suggestApps().join(", "));
+    if (gl) {
+        int const row = gl->rowCount();
+        gl->addWidget(new QLabel(tr("Suggest in apps:"), this), row, 0);
+        gl->addWidget(editApps_, row, 1);
+    }
     ui_.editName->setText(group->name());
     ui_.editDescription->setPlainText(group->description());
     this->setWindowTitle(title);
@@ -53,6 +62,11 @@ void GroupDialog::onOK() {
         return;
     group_->setName(ui_.editName->text());
     group_->setDescription(ui_.editDescription->toPlainText());
+    QStringList apps;
+    for (QString const &a: editApps_->text().split(',', Qt::SkipEmptyParts))
+        if (!a.trimmed().isEmpty())
+            apps << a.trimmed();
+    group_->setSuggestApps(apps);
     this->accept();
 }
 

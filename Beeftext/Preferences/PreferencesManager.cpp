@@ -375,6 +375,9 @@ void PreferencesManager::reset() {
     this->setCustomBackupLocation(globals::defaultBackupFolderPath());
     this->setCustomSoundPath(QString());
     this->setDelayBetweenKeystrokesMs(kDefaultDelayBetweenKeystrokesMs);
+    this->setSuggestionsEnabled(true);
+    this->setSuggestionMinChars(3);
+    this->setSuggestionMaxItems(8);
     this->setEmojiLeftDelimiter(kDefaultEmojiLeftDelimiter);
     this->setEmojiRightDelimiter(kDefaultEmojiRightDelimiter);
     this->setEmojiShortcodeEnabled(kDefaultEmojiShortcodesEnabled);

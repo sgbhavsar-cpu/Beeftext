@@ -37,6 +37,8 @@ public: // member functions
     ~InputManager() override; ///< Default destructor
     InputManager &operator=(InputManager const &) = delete; ///< Disabled assignment operator
     InputManager &operator=(InputManager &&) = delete; ///< Disabled move assignment operator
+    /// \brief Arm Backspace to undo an expansion: erase eraseCount characters and type restoreText back. Empty text disarms.
+    void setUndo(QString const &restoreText, qint32 eraseCount, qint32 cursorShift);
     bool setKeyboardHookEnabled(bool enabled); ///< Enable or disable the keyboard hook
     void setShortcutsProcessingEnabled(bool enabled); ///< Enable disable shortcuts.
     bool isShortcutProcessingEnabled() const; ///< Check whether shortcut processing is enabled.

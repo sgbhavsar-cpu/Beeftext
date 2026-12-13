@@ -68,6 +68,7 @@ void ComboTableWidget::setupActions() {
         { &actionDuplicateCombo_, tr("&Duplicate"), tr("Duplicate Combo"), tr("Ctrl+U"), &ComboTableWidget::onActionDuplicateCombo },
         { &actionEditCombo_, tr("&Edit"), tr("Edit Combo"), tr("Return"), &ComboTableWidget::onActionEditCombo },
         { &actionEnableDisableCombo_, tr("&Enable"), tr("Enable Combo"), tr("Ctrl+E"), &ComboTableWidget::onActionEnableDisableCombo },
+        { &actionMakeCaseInsensitive_, tr("Make Case-&Insensitive"), tr("Make Selected Combos Case-Insensitive"), QString(), &ComboTableWidget::onActionMakeCaseInsensitive },
         { &actionNewCombo_, tr("&New"), tr("New Combo"), tr("Ctrl+N"), &ComboTableWidget::onActionNewCombo },
         { &actionSelectAll_, tr("Select &All"), tr("Select All"), tr("Ctrl+A"), &ComboTableWidget::onActionSelectAll },
         { &actionExportAllCombos_, tr("Export A&ll"), tr("Export All Combos"), tr("Ctrl+Shift+O"), &ComboTableWidget::onActionExportAllCombos },
@@ -117,6 +118,7 @@ QMenu *ComboTableWidget::menu(QWidget *parent) const {
     menu->addAction(actionCopySnippet_);
     menu->addSeparator();
     menu->addAction(actionEnableDisableCombo_);
+    menu->addAction(actionMakeCaseInsensitive_);
     menu->addSeparator();
     menu->addAction(actionSelectAll_);
     menu->addAction(actionDeselectAll_);
@@ -362,6 +364,7 @@ void ComboTableWidget::updateGui() const {
     actionCopySnippet_->setEnabled(hasOneSelected);
     actionEnableDisableCombo_->setEnabled(hasOneSelected);
     actionExportCombo_->setEnabled(hasOneOrMoreSelected);
+    actionMakeCaseInsensitive_->setEnabled(hasOneOrMoreSelected);
     actionExportAllCombos_->setEnabled(!listIsEmpty);
     QString enableDisableText = tr("Ena&ble");
     QString enableDisableToolTip = tr("Enable combo");
@@ -564,6 +567,26 @@ void ComboTableWidget::onActionEnableDisableCombo() {
     if (!comboManager.saveComboListToFile(&errorMessage))
         QMessageBox::critical(this, tr("Error"), errorMessage);
     this->updateGui();
+}
+
+
+//****************************************************************************************************************************************************
+// 
+//****************************************************************************************************************************************************
+void ComboTableWidget::onActionMakeCaseInsensitive() {
+    QList<qint32> const indexes = this->getSelectedComboIndexes();
+    if (indexes.empty())
+        return;
+
+    ComboManager &comboManager = ComboManager::instance();
+    ComboList &comboList = comboManager.comboListRef();
+    for (qint32 const index: indexes) {
+        comboList[index]->setCaseSensitivity(ECaseSensitivity::CaseInsensitive);
+        comboList.markComboAsEdited(index);
+    }
+    QString errorMessage;
+    if (!comboManager.saveComboListToFile(&errorMessage))
+        QMessageBox::critical(this, tr("Error"), errorMessage);
 }
 
 

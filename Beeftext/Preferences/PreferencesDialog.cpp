@@ -10,6 +10,7 @@
 #include "stdafx.h"
 #include "PreferencesDialog.h"
 #include "BeeftextGlobals.h"
+#include "Panes/PrefPaneSuggestions.h"
 #include <XMiLib/XMiLibConstants.h>
 
 
@@ -35,12 +36,72 @@ PreferencesDialog::PreferencesDialog(QWidget *parent)
     connect(ui_.buttonDefaults, &QPushButton::clicked, this, &PreferencesDialog::onResetToDefaultValues);
     connect(ui_.buttonClose, &QPushButton::clicked, this, &PreferencesDialog::onClose);
 
-    panes_ = { ui_.paneBehavior, ui_.paneCombos, ui_.paneEmojis, ui_.paneAppearance, ui_.paneAdvanced };
+    // New "Suggestions" section, placed after the combo/expansion tab
+    auto *suggestionsPane = new PrefPaneSuggestions(this);
+    ui_.tabPreferences->insertTab(2, suggestionsPane, tr("Suggestions"));
+    panes_ = { ui_.paneBehavior, ui_.paneCombos, suggestionsPane, ui_.paneEmojis, ui_.paneAppearance, ui_.paneAdvanced };
     this->load();
     ui_.tabPreferences->setCurrentIndex(0);
+    this->setupSidebar();
     QSize const size = QDialog::sizeHint();
     this->setMinimumSize(size);
     this->resize(size);
+}
+
+
+//****************************************************************************************************************************************************
+/// Replace the tab bar with a left sidebar plus a search box. Typing in the box hides the sections that contain no
+/// matching label/checkbox/button text and highlights the matching widgets.
+//****************************************************************************************************************************************************
+void PreferencesDialog::setupSidebar() {
+    QTabWidget *tabs = ui_.tabPreferences;
+    static QStringList const titles = { tr("General"), tr("Expansion"), tr("Suggestions"), tr("Emoji"), tr("Appearance"),
+        tr("Advanced") }; // ponytail: runtime titles, same order as the tabs
+    for (qint32 i = 0; i < tabs->count() && i < titles.size(); ++i)
+        tabs->setTabText(i, titles[i]);
+
+    auto *search = new QLineEdit(this);
+    search->setPlaceholderText(tr("Search settings..."));
+    search->setClearButtonEnabled(true);
+    auto *list = new QListWidget(this);
+    list->setFixedWidth(170);
+    list->setSpacing(2);
+    for (qint32 i = 0; i < tabs->count(); ++i)
+        list->addItem(tabs->tabText(i));
+    list->setCurrentRow(0);
+    tabs->tabBar()->hide();
+
+    auto *left = new QVBoxLayout;
+    left->addWidget(search);
+    left->addWidget(list, 1);
+    auto *row = new QHBoxLayout;
+    ui_.verticalLayout->removeWidget(tabs);
+    row->addLayout(left);
+    row->addWidget(tabs, 1);
+    ui_.verticalLayout->insertLayout(0, row);
+
+    connect(list, &QListWidget::currentRowChanged, tabs, [tabs](int r) { if (r >= 0) tabs->setCurrentIndex(r); });
+    connect(search, &QLineEdit::textChanged, this, [tabs, list](QString const &text) {
+        QString const needle = text.trimmed();
+        qint32 first = -1;
+        for (qint32 i = 0; i < tabs->count(); ++i) {
+            bool any = needle.isEmpty() || tabs->tabText(i).contains(needle, Qt::CaseInsensitive);
+            for (QWidget *w: tabs->widget(i)->findChildren<QWidget *>()) {
+                QString t;
+                if (auto *b = qobject_cast<QAbstractButton *>(w)) t = b->text();
+                else if (auto *l = qobject_cast<QLabel *>(w)) t = l->text();
+                else continue;
+                bool const hit = !needle.isEmpty() && t.contains(needle, Qt::CaseInsensitive);
+                w->setStyleSheet(hit ? "background: #fff3a0; color: black;" : QString());
+                any = any || hit;
+            }
+            list->item(i)->setHidden(!any);
+            if (any && first < 0)
+                first = i;
+        }
+        if (first >= 0 && list->item(list->currentRow())->isHidden())
+            list->setCurrentRow(first);
+    });
 }
 
 

@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "ComboManager.h"
+#include "Suggest/SuggestionPopup.h"
 #include "LastUse/ComboLastUseFile.h"
 #include "WaveSound.h"
 #include "InputManager.h"
@@ -270,6 +271,7 @@ bool ComboManager::checkAndPerformEmojiSubstitution() {
 //****************************************************************************************************************************************************
 void ComboManager::onComboBreakerTyped() {
     currentText_ = QString();
+    SuggestionPopup::instance().dismissUnlessHovered();
 }
 
 
@@ -279,9 +281,12 @@ void ComboManager::onComboBreakerTyped() {
 void ComboManager::onCharacterTyped(QChar c) {
     PreferencesManager const &prefs = PreferencesManager::instance();
     currentText_.append(c);
-    if ((!prefs.useAutomaticSubstitution()) || (prefs.comboTriggersOnSpace() && (!c.isSpace())))
+    if ((!prefs.useAutomaticSubstitution()) || (prefs.comboTriggersOnSpace() && (!c.isSpace()))) {
+        SuggestionPopup::instance().suggest(currentText_);
         return;
+    }
     this->checkAndPerformSubstitution();
+    SuggestionPopup::instance().suggest(currentText_); // empty after a substitution/break, which dismisses
 }
 
 
@@ -290,6 +295,7 @@ void ComboManager::onCharacterTyped(QChar c) {
 //****************************************************************************************************************************************************
 void ComboManager::onBackspaceTyped() {
     currentText_.chop(1);
+    SuggestionPopup::instance().suggest(currentText_);
 }
 
 

@@ -9,17 +9,42 @@
 
 #include "stdafx.h"
 #include "VariableInputDialog.h"
+#include "Suggest/SuggestionPopup.h"
 #include <XMiLib/XMiLibConstants.h>
 
 
 //****************************************************************************************************************************************************
-/// \param[in] description The description message displayed in the dialog
+/// \param[in] descriptions The description of each field.
 //****************************************************************************************************************************************************
-VariableInputDialog::VariableInputDialog(QString const &description)
-    : QInputDialog(nullptr, xmilib::constants::kDefaultDialogFlags) {
-    this->setInputMode(TextInput);
-    this->setLabelText(description);
-    this->show();
+VariableInputDialog::VariableInputDialog(QStringList const &descriptions)
+    : QDialog(nullptr, xmilib::constants::kDefaultDialogFlags) {
+    auto *layout = new QVBoxLayout(this);
+    for (QString const &description: descriptions) {
+        if (description.startsWith("choice:")) {
+            auto *box = new QComboBox(this);
+            // split on commas that are not escaped, then resolve \, \} and \\ .
+            static QRegularExpression const itemRx(R"((?:\\.|[^,\\])+)");
+            QRegularExpressionMatchIterator it = itemRx.globalMatch(description.mid(7));
+            while (it.hasNext()) {
+                static QRegularExpression const escapeRx(R"(\\([\\,}]))");
+                box->addItem(it.next().captured(0).replace(escapeRx, R"(\1)"));
+            }
+            edits_.append(box);
+        } else {
+            QString label = description;
+            label.replace(R"(\\)", R"(\)").replace(R"(\})", "}");
+            layout->addWidget(new QLabel(label, this));
+            edits_.append(new QLineEdit(this));
+        }
+        layout->addWidget(edits_.back());
+    }
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    layout->addWidget(buttons);
+    this->setMinimumWidth(320);
+    if (!edits_.isEmpty())
+        edits_.front()->setFocus();
 }
 
 
@@ -34,14 +59,21 @@ void VariableInputDialog::showEvent(QShowEvent *event) {
 
 
 //****************************************************************************************************************************************************
-/// \param[in] description The description message displayed in the dialog
-/// \param[out] outUserInput The user input
+/// \param[in] descriptions The description of each field.
+/// \param[in,out] outValues The user input is added to this map, keyed by description.
+/// \return false if the user cancelled.
 //****************************************************************************************************************************************************
-bool VariableInputDialog::run(QString const &description, QString &outUserInput) {
-    VariableInputDialog dlg(description);
+bool VariableInputDialog::run(QStringList const &descriptions, QMap<QString, QString> &outValues) {
+    SuggestionPopup::instance().dismiss(); // it would steal Tab and Enter from the form
+    VariableInputDialog dlg(descriptions);
     if (Accepted != dlg.exec())
         return false;
-    outUserInput = dlg.textValue();
+    for (qsizetype i = 0; i < descriptions.size(); ++i)
+    {
+        auto const *box = qobject_cast<QComboBox const *>(dlg.edits_[i]);
+        outValues.insert(descriptions[i], box ? box->currentText()
+            : static_cast<QLineEdit const *>(dlg.edits_[i])->text());
+    }
     return true;
 }
 
