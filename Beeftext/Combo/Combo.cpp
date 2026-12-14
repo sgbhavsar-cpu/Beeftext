@@ -10,6 +10,9 @@
 #include "stdafx.h"
 #include "Combo.h"
 #include "ComboVariable.h"
+#include "Rich/RichContent.h"
+#include "Rich/RichText.h"
+#include "ComboVariable.h"
 #include "ComboManager.h"
 #include "BeeftextUtils.h"
 #include "InputManager.h"
@@ -111,6 +114,9 @@ Combo::Combo(QJsonObject const &object, qint32 formatVersion, GroupList const &g
     , modificationDateTime_(QDateTime::fromString(object[formatVersion >= 3 ? kPropModificationDateTime :
                                                          kPropLastModified].toString(), constants::kJsonExportDateFormat))
     , enabled_(object[kPropEnabled].toBool(true)) {
+    if (object.contains("rich"))
+        rich_ = RichContent::fromJson(object["rich"].toObject());
+
     if (object.contains(kPropUseHtml) && object[kPropUseHtml].toBool(false))
         snippet_ = htmlToPlainText(snippet_);
 
@@ -192,7 +198,104 @@ bool Combo::isSecret() const {
 /// \return The snippet as it can be shown on screen.
 //****************************************************************************************************************************************************
 QString Combo::displaySnippet() const {
-    return this->isSecret() ? QString(8, QChar(0x2022)) : snippet_;
+    if (this->isSecret())
+        return QString(8, QChar(0x2022));
+    return rich_ ? rich_->marker() + " " + snippet_ : snippet_;
+}
+
+
+//****************************************************************************************************************************************************
+/// \param[in] rich The rich content, null to make a text combo.
+//****************************************************************************************************************************************************
+void Combo::setRich(std::shared_ptr<RichContent> const &rich) {
+    if (rich_ || rich)
+        this->touch();
+    rich_ = rich;
+}
+
+
+//****************************************************************************************************************************************************
+/// Typing a keyword puts an Excel cell in edit mode, where Ctrl+V only pastes text into that cell. Esc leaves it.
+/// ponytail: recognizes the in-cell editor only, not the formula bar. Esc also drops other unconfirmed input in the cell.
+//****************************************************************************************************************************************************
+static void leaveExcelCellEditing() {
+    GUITHREADINFO info = {};
+    info.cbSize = sizeof(info);
+    wchar_t className[16] = {};
+    if (!GetGUIThreadInfo(0, &info) || !GetClassNameW(info.hwndFocus, className, 16) || wcscmp(className, L"EXCEL6") != 0)
+        return;
+    keybd_event(VK_ESCAPE, 0, 0, 0);
+    keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, 0);
+}
+
+
+//****************************************************************************************************************************************************
+/// \param[in] triggeredByPicker Was the substitution triggered by the picker window
+/// \param[in] typed What the user typed, if the suggestion popup was used
+/// \return true if the substitution was performed
+//****************************************************************************************************************************************************
+bool Combo::performRichSubstitution(bool triggeredByPicker, QString const &typed) {
+    QString text;
+    QByteArray cfHtml;
+    bool const hasVariables = rich_->files.isEmpty() && constants::kVariableRegExp.match(snippet_).hasMatch();
+    if (hasVariables) {
+        QMap<QString, QString> inputs;
+        bool cancelled = false;
+        askInputVariables(snippet_, inputs, cancelled);
+        if (cancelled)
+            return false;
+        QMap<QString, QString> values; // evaluated once, so plain text and HTML cannot differ
+        auto const resolve = [&](QString const &name) -> QString {
+            static QRegularExpression const unsupported(R"(^(cursor$|key:|shortcut:|delay:))");
+            if (cancelled || unsupported.match(name).hasMatch())
+                return QString();
+            if (!values.contains(name)) {
+                QString variable = name;
+                variable.replace("\\}", "}");
+                values.insert(name, evaluateVariable(variable, QSet<QString>(), inputs, cancelled));
+            }
+            return values.value(name);
+        };
+        QString remaining = snippet_;
+        for (QRegularExpressionMatch m = constants::kVariableRegExp.match(remaining); m.hasMatch();
+             m = constants::kVariableRegExp.match(remaining)) {
+            text += remaining.left(m.capturedStart()) + resolve(m.captured(1));
+            remaining = remaining.mid(m.capturedEnd());
+        }
+        text += remaining;
+        cfHtml = richtext::buildCfHtml(richtext::replaceHtmlVariables(rich_->html(), resolve));
+        if (cancelled)
+            return false;
+        if (!inputs.isEmpty())
+            qApp->thread()->msleep(300); // let the application regain the focus
+    }
+
+    InputManager &inputManager = InputManager::instance();
+    PreferencesManager const &prefs = PreferencesManager::instance();
+    bool const triggersOnSpace = prefs.useAutomaticSubstitution() && prefs.comboTriggersOnSpace();
+    QString const restore = typed.isEmpty() ? keyword_ + (triggersOnSpace ? " " : "") : typed;
+    bool const wasKeyboardHookEnabled = inputManager.setKeyboardHookEnabled(false);
+    if (!triggeredByPicker) {
+        eraseChars(qint32(restore.size()));
+        if (rich_->suggestKeepFormatting())
+            leaveExcelCellEditing(); // tables and images can't go inside a cell
+    }
+    QString error;
+    bool const ok = pasteRich(*rich_, hasVariables ? &text : nullptr, hasVariables ? &cfHtml : nullptr, &error);
+    if (!ok && !triggeredByPicker)
+        insertTextByTyping(restore); // give the user their keyword back
+    inputManager.setKeyboardHookEnabled(wasKeyboardHookEnabled);
+    if (!ok) {
+        globals::debugLog().addWarning(error);
+        QTimer::singleShot(0, qApp, [error] { QMessageBox::warning(nullptr, QObject::tr("Beeftext"), error); });
+        return false;
+    }
+    // the application undoes its own paste. Not for files: Ctrl+Z in Explorer would undo a file operation
+    if (!triggeredByPicker && rich_->files.isEmpty())
+        inputManager.setUndo(restore, -1, 0);
+    lastUseDateTime_ = QDateTime::currentDateTime();
+    ++useCount_;
+    return true;
 }
 
 
@@ -422,6 +525,12 @@ qint32 computeCursorLeftShift(QString const &str) {
 /// dismissing a variable input dialog.
 //****************************************************************************************************************************************************
 bool Combo::performSubstitution(bool triggeredByPicker, QString const &typed) {
+    // a snippet with variables but no HTML cannot be rewritten, it is pasted as plain text
+    if (rich_ && shouldPasteRich(*rich_, getActiveExecutableFileName())
+        && !(rich_->files.isEmpty() && constants::kVariableRegExp.match(snippet_).hasMatch()
+             && rich_->html().isEmpty()))
+        return this->performRichSubstitution(triggeredByPicker, typed);
+
     bool cancelled = false;
     QMap<QString, QString> knownInputVariables;
     QSet<QString> const forbiddenSubcombos;
@@ -507,6 +616,8 @@ QJsonObject Combo::toJsonObject(bool includeGroup) const {
     result.insert(kPropEnabled, enabled_);
     if (includeGroup && group_)
         result.insert(kPropGroup, group_->uuid().toString());
+    if (rich_)
+        result.insert("rich", rich_->toJson());
     return result;
 }
 
@@ -562,6 +673,8 @@ SpCombo Combo::duplicate(Combo const &combo) {
     // note that the duplicate is enabled even if the source is not.
     SpCombo result = std::make_shared<Combo>(combo.name(), QString(), combo.snippet(), combo.description(), combo.matchingMode(false), combo.caseSensitivity(false), combo.isEnabled());
     result->setGroup(combo.group());
+    if (combo.rich_)
+        result->rich_ = std::make_shared<RichContent>(*combo.rich_); // its data is copied when saved
     return result;
 }
 

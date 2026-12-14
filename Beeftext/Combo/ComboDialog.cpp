@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "ComboDialog.h"
+#include "Rich/RichPanel.h"
 #include "ComboManager.h"
 #include "MatchingMode.h"
 #include "CaseSensitivity.h"
@@ -110,6 +111,10 @@ ComboDialog::ComboDialog(SpCombo const &combo, QString const &title, QWidget *pa
     ui_.comboEditor->setPlainText(combo->snippet());
     ui_.editDescription->setPlainText(combo->description());
     ui_.labelVariables->setText(variablesLabel());
+    if (combo->rich()) {
+        richPanel_ = new RichPanel(*combo->rich(), combo->isSecret(), ui_.comboEditor, this);
+        ui_.verticalLayout->insertWidget(1, richPanel_);
+    }
     this->updateGui();
     connect(ui_.editKeyword, &QLineEdit::textChanged, this, &ComboDialog::updateGui);
     connect(ui_.comboEditor, &ComboEditor::textChanged, this, &ComboDialog::updateGui);
@@ -183,6 +188,16 @@ void ComboDialog::onActionOk() {
     } else if ((keyword.size() < 3) && prefs.warnAboutShortComboKeywords()
                && (!showShortKeywordConfirmationDialog(keyword, this)))
         return;
+    if (richPanel_) {
+        std::shared_ptr<RichContent> const rich = richPanel_->result();
+        if (rich && !RichPanel::confirmSize(*rich, this))
+            return;
+        static QRegularExpression const unsupported(R"(#\{(cursor\}|key:|shortcut:|delay:))");
+        if (rich && unsupported.match(ui_.comboEditor->plainText()).hasMatch())
+            QMessageBox::warning(this, tr("Variables"),
+                tr("#{cursor}, #{key:}, #{shortcut:} and #{delay:} are ignored in rich snippets."));
+        combo_->setRich(rich);
+    }
     combo_->setName(ui_.editName->text().trimmed());
     combo_->setGroup(ui_.comboGroup->currentGroup());
     combo_->setMatchingMode(selectedMatchingModeInCombo(*ui_.comboMatching));

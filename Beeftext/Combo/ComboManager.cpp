@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "ComboManager.h"
+#include "Rich/RichContent.h"
 #include "Suggest/SuggestionPopup.h"
 #include "LastUse/ComboLastUseFile.h"
 #include "WaveSound.h"
@@ -88,6 +89,28 @@ GroupList const &ComboManager::groupListRef() const {
 
 
 //****************************************************************************************************************************************************
+/// \brief Delete the rich data that neither the combo list nor any automatic backup refers to.
+//****************************************************************************************************************************************************
+static void removeUnusedRichData(ComboList const &comboList) {
+    QDir const root(QDir(PreferencesManager::instance().comboListFolderPath()).filePath("richdata"));
+    QStringList const backups = BackupManager::orderedBackupFilePaths();
+    for (QString const &name: root.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        QUuid const uuid = QUuid::fromString(name);
+        if (uuid.isNull() || comboList.findByUuid(uuid) != comboList.end())
+            continue;
+        bool const inBackup = std::any_of(backups.begin(), backups.end(), [&](QString const &path) {
+            QFile file(path);
+            return !file.open(QIODevice::ReadOnly) || file.readAll().contains(name.toUtf8()); // keep if unsure
+        });
+        if (!inBackup)
+            QDir(root.filePath(name)).removeRecursively();
+    }
+}
+
+
+
+
+//****************************************************************************************************************************************************
 /// \param[out] outErrorMsg If not null the function returns false, this variable will contain a description 
 /// of the error.
 //****************************************************************************************************************************************************
@@ -109,6 +132,7 @@ bool ComboManager::loadComboListFromFile(QString *outErrorMsg) {
             globals::debugLog().addInfo(inOlderFormat ? "The combo list file was upgraded to the latest format version." :
                                         "The combo list file was successfully saved after fixing the the grouping of combos.");
     }
+    removeUnusedRichData(comboList_);
     loadComboLastUseDateTimes(comboList_);
     emit comboListWasLoaded();
     return true;
@@ -123,6 +147,12 @@ bool ComboManager::loadComboListFromFile(QString *outErrorMsg) {
 bool ComboManager::saveComboListToFile(QString *outErrorMsg) const {
     PreferencesManager const &prefs = PreferencesManager::instance();
     QString const filePath = QDir(prefs.comboListFolderPath()).absoluteFilePath(ComboList::defaultFileName);
+    // rich data goes first: archiving moves the current file away, so nothing that can fail may come after it
+    for (SpCombo const &combo: comboList_)
+        if (auto const rich = combo->rich())
+            if (!rich->writeTo(QDir(prefs.comboListFolderPath()).filePath(
+                "richdata/" + combo->uuid().toString(QUuid::WithoutBraces)), true, outErrorMsg))
+                return false;
     if (prefs.autoBackup())
         BackupManager::instance().archive(filePath);
     bool const result = comboList_.save(filePath, true, outErrorMsg);

@@ -19,6 +19,8 @@
 
 void showComboPickerWindow(); ///< Show the combo picker window.
 bool applyComboPickerPreferences(); ///< Apply the combo picker preferences
+void newComboWithSnippet(QString snippet, std::shared_ptr<class RichContent> const &rich); ///< 'New Combo' dialog
+void newComboFromClipboard(); ///< Open the 'New Combo' dialog with the content of the clipboard
 
 
 //****************************************************************************************************************************************************

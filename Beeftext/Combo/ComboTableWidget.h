@@ -40,6 +40,7 @@ public: // member functions
 
 public slots:
     void onSelectedGroupChanged(SpGroup const &group); ///< Slot for the changing of the selected group
+    void onActionNewFromClipboard(); ///< Slot for the 'New from Clipboard' action
     void onActionNewCombo(); ///< Slot for the 'Add Combo' action
 
 protected: // member functions
@@ -95,6 +96,7 @@ private: // data members
     QAction *actionEnableDisableCombo_ { nullptr }; ///< The 'Enable/Disable Combo' action.
     QAction *actionMakeCaseInsensitive_ { nullptr }; ///< The 'Make Case-Insensitive' action.
     QAction *actionNewCombo_ { nullptr }; ///< The 'New Combo' action.
+    QAction *actionNewFromClipboard_ { nullptr }; ///< The 'New from Clipboard' action.
     QAction *actionSelectAll_ { nullptr }; ///< The 'Select All' action.
     QAction *actionExportAllCombos_ { nullptr }; ///< The 'Export All Combos' action.
     QAction *actionExportCombo_ { nullptr }; ///< The 'Export Combo' action.

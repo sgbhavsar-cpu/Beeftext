@@ -22,6 +22,8 @@ xmilib::DebugLog &debugLog(); ///< Returns a reference to the debug log
 xmilib::DebugLogWindow &debugLogWindow(); ///< Returns a reference to the debug log window.
 ProcessListManager &sensitiveApplications(); ///< Return the list of sensitive applications.
 ProcessListManager &excludedApplications(); ///< Return the list of excluded applications.
+ProcessListManager &plainTextApplications(); ///< Applications where rich snippets are pasted as plain text.
+QString exportFileDialogFilter(bool richFirst); ///< The filter for the combo export dialog.
 QString getBuildInfo(); ///< Returns a string containing information about the current build.
 QString appDataDir(); ///< Returns the location of the local storage folder for the application
 QString translationRootFolderPath(); ///< Returns the location of the root folder for application provided translations.

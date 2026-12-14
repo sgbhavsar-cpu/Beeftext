@@ -14,6 +14,8 @@
 #include "Emoji/EmojiManager.h"
 #include "Combo/ComboManager.h"
 #include "Combo/ComboDialog.h"
+#include "Rich/RichContent.h"
+#include "History/ClipboardHistory.h"
 #include "InputManager.h"
 #include "Clipboard/ClipboardManager.h"
 #include "Preferences/PreferencesManager.h"
@@ -27,13 +29,16 @@
 //****************************************************************************************************************************************************
 /// \brief Open the 'New Combo' dialog with the given text as the snippet, and save the combo if validated.
 //****************************************************************************************************************************************************
-void newComboWithSnippet(QString const &snippet) {
+void newComboWithSnippet(QString snippet, std::shared_ptr<RichContent> const &rich) {
     ComboManager &comboManager = ComboManager::instance();
     GroupList &groups = comboManager.groupListRef();
     groups.ensureNotEmpty();
     SpCombo const combo = Combo::create();
     combo->setGroup(groups[0]);
-    combo->setSnippet(snippet);
+    if (rich && snippet.isEmpty())
+        snippet = rich->placeholderText(); // the snippet is never empty, older versions require it
+    combo->setSnippet(snippet.replace("\r\n", "\n"));
+    combo->setRich(rich);
     QTimer::singleShot(0, qApp, [] { // runs once the dialog is up, to bring it to the front
         if (QWidget *dialog = QApplication::activeModalWidget()) {
             dialog->raise();
@@ -74,11 +79,26 @@ void newComboFromSelection() {
 
     QTimer::singleShot(250, qApp, [] { // leave the application time to fill the clipboard
         ClipboardManager &cb = ClipboardManager::instance();
-        QString text = cb.text();
+        std::shared_ptr<RichContent> const rich = RichContent::captureFromClipboard();
+        QString const text = cb.text();
         cb.restoreClipboard();
-        newComboWithSnippet(text.replace("\r\n", "\n"));
+        newComboWithSnippet(text, rich);
         busy = false;
     });
+}
+
+
+//****************************************************************************************************************************************************
+//
+//****************************************************************************************************************************************************
+void newComboFromClipboard() {
+    static bool busy = false;
+    if (busy)
+        return;
+    busy = true;
+    std::shared_ptr<RichContent> const rich = RichContent::captureFromClipboard();
+    newComboWithSnippet(ClipboardManager::instance().text(), rich);
+    busy = false;
 }
 
 
@@ -107,6 +127,7 @@ bool applyComboPickerPreferences() {
     scManager.reset();
     if (!prefs.comboPickerEnabled()) {
         registerNewComboShortcut();
+        registerClipboardHistoryShortcut();
         return true;
     }
 
@@ -118,6 +139,7 @@ bool applyComboPickerPreferences() {
     if (sc)
         QObject::connect(sc, &xmilib::GlobalShortcut::triggered, []() { showComboPickerWindow(); });
     registerNewComboShortcut(); // after the picker, so that a clash does not disable the picker
+    registerClipboardHistoryShortcut();
     return sc != nullptr;
 }
 

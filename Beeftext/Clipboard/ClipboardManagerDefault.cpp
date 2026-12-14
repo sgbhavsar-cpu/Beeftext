@@ -336,7 +336,8 @@ bool ClipboardManagerDefault::setHtml(QString const &html) {
 //****************************************************************************************************************************************************
 void ClipboardManagerDefault::setBitmapBackup(HANDLE bitmap) {
     this->freeBitmapBackup();
-    if (!CopyImage(bitmap, IMAGE_BITMAP, 0, 0, LR_DEFAULTSIZE))
+    bitmapBackup_ = static_cast<HBITMAP>(CopyImage(bitmap, IMAGE_BITMAP, 0, 0, LR_DEFAULTSIZE));
+    if (!bitmapBackup_)
         throw Exception("Could not copy bitmap from clipboard");
 }
 

@@ -9,6 +9,10 @@
 
 #include "stdafx.h"
 #include "ComboList.h"
+#include "Rich/RichContent.h"
+#include "Preferences/PreferencesManager.h"
+#include <private/qzipreader_p.h>
+#include <private/qzipwriter_p.h>
 #include "MimeDataUtils.h"
 #include "BeeftextGlobals.h"
 #include "BeeftextConstants.h"
@@ -368,12 +372,18 @@ ComboList::const_reverse_iterator ComboList::rend() const {
 /// \param[in] includeGroups Should the groups be saved 
 /// Return a JSon document containing the combo list
 //****************************************************************************************************************************************************
-QJsonDocument ComboList::toJsonDocument(bool includeGroups) const {
+QJsonDocument ComboList::toJsonDocument(bool includeGroups, bool asPlain) const {
     QJsonObject rootObject;
-    rootObject.insert(kKeyFileFormatVersion, fileFormatVersionNumber);
+    bool const rich = !asPlain && std::any_of(combos_.begin(), combos_.end(),
+        [](SpCombo const &combo) { return !!combo->rich(); });
+    rootObject.insert(kKeyFileFormatVersion, rich ? richFileFormatVersionNumber : fileFormatVersionNumber);
     QJsonArray comboArray;
-    for (SpCombo const &combo: combos_)
-        comboArray.append(combo->toJsonObject(includeGroups));
+    for (SpCombo const &combo: combos_) {
+        QJsonObject object = combo->toJsonObject(includeGroups);
+        if (asPlain)
+            object.remove("rich");
+        comboArray.append(object);
+    }
     rootObject.insert(kKeyCombos, comboArray);
     rootObject.insert(kKeyGroups, includeGroups ? groups_.toJsonArray() : QJsonArray());
     return QJsonDocument(rootObject);
@@ -404,7 +414,7 @@ bool ComboList::readFromJsonDocument(QJsonDocument const &doc, bool *outInOlderF
         if (!versionValue.isDouble()) // the JSon format consider all numbers as double
             throw Exception("The combo list file does not specify its version number.");
         qint32 const version = versionValue.toInt();
-        if (version > fileFormatVersionNumber)
+        if (version > richFileFormatVersionNumber)
             throw Exception("The combo list file was created by a newer version of the application.");
 
         // parse the groups
@@ -455,7 +465,33 @@ bool ComboList::load(QString const &path, bool *outInOlderFileFormat, QString *o
         QFile file(path);
         if ((!file.exists()) || (!file.open(QIODevice::ReadOnly)))
             throw Exception(QString("Could not open file for reading: '%1'").arg(QDir::toNativeSeparators(path)));
-        return this->readFromJsonDocument(QJsonDocument::fromJson(file.readAll()), outInOlderFileFormat, outErrorMessage);
+        if (file.peek(2) == "PK") { // an archive: the rich data is read into memory
+            file.close();
+            QZipReader zip(path);
+            if (!this->readFromJsonDocument(QJsonDocument::fromJson(zip.fileData(defaultFileName)),
+                outInOlderFileFormat, outErrorMessage))
+                return false;
+            for (SpCombo const &combo: combos_)
+                if (auto const rich = combo->rich())
+                    for (QString const &name: rich->dataFiles()) {
+                        QByteArray const data = zip.fileData(
+                            QString("richdata/%1/%2").arg(combo->uuid().toString(QUuid::WithoutBraces), name));
+                        if (!data.isEmpty())
+                            rich->blobs.insert(name, data);
+                    }
+            return true;
+        }
+        if (!this->readFromJsonDocument(QJsonDocument::fromJson(file.readAll()), outInOlderFileFormat,
+            outErrorMessage))
+            return false;
+        // automatic backups hold no data of their own, they use the data of the live combo list
+        QString root = QFileInfo(path).absoluteDir().filePath("richdata");
+        if (!QFileInfo::exists(root))
+            root = QDir(PreferencesManager::instance().comboListFolderPath()).filePath("richdata");
+        for (SpCombo const &combo: combos_)
+            if (auto const rich = combo->rich())
+                rich->dir = QDir(root).filePath(combo->uuid().toString(QUuid::WithoutBraces));
+        return true;
     }
     catch (Exception const &e) {
         if (outErrorMessage)
@@ -472,12 +508,18 @@ bool ComboList::load(QString const &path, bool *outInOlderFileFormat, QString *o
 /// contains a description of the error
 /// \return true if and only if the combo list was successfully saved to file
 //****************************************************************************************************************************************************
-bool ComboList::save(QString const &path, bool saveGroups, QString *outErrorMessage) const {
+bool ComboList::save(QString const &path, bool saveGroups, QString *outErrorMessage, bool asPlain) const {
     try {
+        if (!asPlain) // the data is written before the file that refers to it
+            for (SpCombo const &combo: combos_)
+                if (auto const rich = combo->rich())
+                    if (!rich->writeTo(QFileInfo(path).absoluteDir().filePath(
+                        "richdata/" + combo->uuid().toString(QUuid::WithoutBraces)), true, outErrorMessage))
+                        return false;
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly))
             throw Exception(QString("Could not open file for writing: '%1'").arg(QDir::toNativeSeparators(path)));
-        QByteArray const data = this->toJsonDocument(saveGroups).toJson();
+        QByteArray const data = this->toJsonDocument(saveGroups, asPlain).toJson();
         if (data.size() != file.write(data))
             throw Exception(QString("Error writing to file: %1").arg(QDir::toNativeSeparators(path)));
         return true;
@@ -502,6 +544,44 @@ bool ComboList::exportToCsvFile(QString const &path, QString *outErrorMessage) c
         if (combo)
             csvData.push_back({ combo->keyword(), combo->snippet(), combo->name() });
     return saveCsvFile(path, csvData, outErrorMessage);
+}
+
+
+//****************************************************************************************************************************************************
+/// \param[in] path The path of the archive
+/// \param[in] saveGroups Should the groups be saved
+/// \param[out] outErrorMessage Description of the error
+/// \return true if the archive holding the combo list and its rich data was written
+//****************************************************************************************************************************************************
+bool ComboList::saveArchive(QString const &path, bool saveGroups, QString *outErrorMessage) const {
+    QZipWriter zip(path);
+    if (zip.status() == QZipWriter::NoError) {
+        zip.addFile(defaultFileName, this->toJsonDocument(saveGroups).toJson());
+        for (SpCombo const &combo: combos_)
+            if (auto const rich = combo->rich())
+                for (QString const &name: rich->dataFiles())
+                    zip.addFile(QString("richdata/%1/%2").arg(combo->uuid().toString(QUuid::WithoutBraces), name),
+                        rich->bytes(name));
+        zip.close();
+    }
+    if (zip.status() == QZipWriter::NoError)
+        return true;
+    if (outErrorMessage)
+        *outErrorMessage = QString("Could not write the archive '%1'").arg(QDir::toNativeSeparators(path));
+    return false;
+}
+
+
+//****************************************************************************************************************************************************
+/// \brief Export according to the file extension. Only .zip keeps the rich content.
+//****************************************************************************************************************************************************
+bool ComboList::exportToFile(QString const &path, QString *outErrorMessage) const {
+    QString const suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == "csv")
+        return this->exportToCsvFile(path, outErrorMessage);
+    if (suffix == "zip" || suffix == "btbackup")
+        return this->saveArchive(path, false, outErrorMessage);
+    return this->save(path, false, outErrorMessage, true);
 }
 
 

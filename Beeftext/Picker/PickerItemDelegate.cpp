@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "PickerItemDelegate.h"
+#include "Rich/RichContent.h"
 #include "Combo/Combo.h"
 #include "Emoji/Emoji.h"
 #include "Preferences/PreferencesManager.h"
@@ -95,7 +96,13 @@ void PickerItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &op
 
     // draw keyword
     qint32 yPos = rect.bottom() - sMetrics.descent();
-    painter->drawText(QPoint(rect.left(), yPos), isEmoji ? emoji->shortcode() : combo->keyword());
+    std::shared_ptr<RichContent> const rich = isEmoji ? nullptr : combo->rich();
+    painter->drawText(QPoint(rect.left(), yPos), isEmoji ? emoji->shortcode()
+        : (rich ? rich->marker() + " " : QString()) + combo->keyword());
+    if (rich && !combo->isSecret() && rich->hasImage() && !rich->hasText()) {
+        QImage const thumbnail = rich->thumbnail().scaledToHeight(sMetrics.height() + 4, Qt::SmoothTransformation);
+        painter->drawImage(QPoint(rect.right() - thumbnail.width(), rect.bottom() - thumbnail.height()), thumbnail);
+    }
 
     // draw group name
     QString groupName = (isEmoji ? tr("Emojis") : (combo->group() ? combo->group()->name() : QString()));

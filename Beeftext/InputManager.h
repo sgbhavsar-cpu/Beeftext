@@ -38,6 +38,7 @@ public: // member functions
     InputManager &operator=(InputManager const &) = delete; ///< Disabled assignment operator
     InputManager &operator=(InputManager &&) = delete; ///< Disabled move assignment operator
     /// \brief Arm Backspace to undo an expansion: erase eraseCount characters and type restoreText back. Empty text disarms.
+    /// A negative eraseCount means: send Ctrl+Z instead of erasing characters.
     void setUndo(QString const &restoreText, qint32 eraseCount, qint32 cursorShift);
     bool setKeyboardHookEnabled(bool enabled); ///< Enable or disable the keyboard hook
     void setShortcutsProcessingEnabled(bool enabled); ///< Enable disable shortcuts.

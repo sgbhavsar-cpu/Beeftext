@@ -4,6 +4,7 @@
 
 #include "stdafx.h"
 #include "SuggestionPopup.h"
+#include "Rich/RichContent.h"
 #include "Combo/ComboManager.h"
 #include "Group/Group.h"
 #include "BeeftextUtils.h"
@@ -28,6 +29,7 @@ SuggestionPopup::SuggestionPopup()
     this->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus);
     this->setAttribute(Qt::WA_ShowWithoutActivating);
     this->setFocusPolicy(Qt::NoFocus);
+    this->setIconSize(QSize(48, 30));
     this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     this->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     connect(this, &QListWidget::itemClicked, this, [this] { this->accept(); });
@@ -74,6 +76,8 @@ void SuggestionPopup::suggest(QString const &word) {
             snippet = snippet.left(50) + "...";
         this->addItem(QString("%1   %2").arg(h->keyword(), snippet));
         combos_.append(h);
+        if (auto const rich = h->rich(); rich && !h->isSecret() && rich->hasImage() && !rich->hasText())
+            this->item(this->count() - 1)->setIcon(QIcon(QPixmap::fromImage(rich->thumbnail())));
     }
     this->setCurrentRow(0);
     this->resize(360, this->sizeHintForRow(0) * this->count() + 6);

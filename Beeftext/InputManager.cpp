@@ -41,8 +41,12 @@ struct Undo {
 void performUndo(Undo const &undo) {
     InputManager &inputManager = InputManager::instance();
     bool const wasKeyboardHookEnabled = inputManager.setKeyboardHookEnabled(false);
-    moveCursorRight(undo.cursorShift);
-    eraseChars(undo.eraseCount);
+    if (undo.eraseCount < 0) // rich paste: the application undoes it
+        renderShortcut(std::make_shared<Shortcut>(Qt::ControlModifier, Qt::Key_Z));
+    else {
+        moveCursorRight(undo.cursorShift);
+        eraseChars(undo.eraseCount);
+    }
     insertTextByTyping(undo.restoreText); // typed, not pasted: does not touch the clipboard
     inputManager.setKeyboardHookEnabled(wasKeyboardHookEnabled);
 }

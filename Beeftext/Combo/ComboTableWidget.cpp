@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "ComboTableWidget.h"
+#include "Picker/PickerWindow.h"
 #include "Clipboard/ClipboardManager.h"
 #include "ComboImportDialog.h"
 #include "ComboManager.h"
@@ -71,6 +72,7 @@ void ComboTableWidget::setupActions() {
         { &actionEnableDisableCombo_, tr("&Enable"), tr("Enable Combo"), tr("Ctrl+E"), &ComboTableWidget::onActionEnableDisableCombo },
         { &actionMakeCaseInsensitive_, tr("Make Case-&Insensitive"), tr("Make Selected Combos Case-Insensitive"), QString(), &ComboTableWidget::onActionMakeCaseInsensitive },
         { &actionNewCombo_, tr("&New"), tr("New Combo"), tr("Ctrl+N"), &ComboTableWidget::onActionNewCombo },
+        { &actionNewFromClipboard_, tr("New from Clip&board"), tr("New Combo from Clipboard"), QString(), &ComboTableWidget::onActionNewFromClipboard },
         { &actionSelectAll_, tr("Select &All"), tr("Select All"), tr("Ctrl+A"), &ComboTableWidget::onActionSelectAll },
         { &actionExportAllCombos_, tr("Export A&ll"), tr("Export All Combos"), tr("Ctrl+Shift+O"), &ComboTableWidget::onActionExportAllCombos },
         { &actionExportCombo_, tr("&Export"), tr("Export Selected Combo"), tr("Ctrl+O"), &ComboTableWidget::onActionExportCombo },
@@ -110,6 +112,7 @@ void ComboTableWidget::runComboImportDialog(QString const &filePath) {
 QMenu *ComboTableWidget::menu(QWidget *parent) const {
     QMenu *menu = new QMenu(menuTitle(), parent);
     menu->addAction(actionNewCombo_);
+    menu->addAction(actionNewFromClipboard_);
     menu->addAction(actionEditCombo_);
     menu->addAction(actionDuplicateCombo_);
     menu->addAction(actionDeleteCombo_);
@@ -624,7 +627,9 @@ void ComboTableWidget::onActionExportCombo() {
         return;
 
     PreferencesManager const &prefs = PreferencesManager::instance();
-    QString const path = QFileDialog::getSaveFileName(this, tr("Export Combos"), prefs.lastComboImportExportPath(), globals::jsonCsvFileDialogFilter());
+    ComboList const &allCombos = ComboManager::instance().comboListRef();
+    bool const rich = std::any_of(indexes.begin(), indexes.end(), [&](qint32 i) { return !!allCombos[i]->rich(); });
+    QString const path = QFileDialog::getSaveFileName(this, tr("Export Combos"), prefs.lastComboImportExportPath(), globals::exportFileDialogFilter(rich));
     if (path.isEmpty())
         return;
     prefs.setLastComboImportExportPath(path);
@@ -641,10 +646,8 @@ void ComboTableWidget::onActionExportCombo() {
         return;
     }
 
-    // if file extension is .csv we save as CSV, otherwise we export in JSON format
     QString errorMsg;
-    bool const result = (0 == QFileInfo(path).suffix().compare("csv", Qt::CaseInsensitive)) ?
-        exportList.exportToCsvFile(path, &errorMsg) : exportList.save(path, false, &errorMsg);
+    bool const result = exportList.exportToFile(path, &errorMsg);
     if (!result) {
         globals::debugLog().addError(errorMsg);
         QMessageBox::critical(this, tr("Error"), tr("Could not save the combo list file."));
@@ -657,14 +660,14 @@ void ComboTableWidget::onActionExportCombo() {
 //****************************************************************************************************************************************************
 void ComboTableWidget::onActionExportAllCombos() {
     PreferencesManager const &prefs = PreferencesManager::instance();
-    QString const path = QFileDialog::getSaveFileName(this, tr("Export All Combos"), prefs.lastComboImportExportPath(), globals::jsonCsvFileDialogFilter());
+    ComboList const &comboList = ComboManager::instance().comboListRef();
+    bool const rich = std::any_of(comboList.begin(), comboList.end(), [](SpCombo const &c) { return !!c->rich(); });
+    QString const path = QFileDialog::getSaveFileName(this, tr("Export All Combos"), prefs.lastComboImportExportPath(), globals::exportFileDialogFilter(rich));
     if (path.isEmpty())
         return;
     prefs.setLastComboImportExportPath(path);
     QString errMsg;
-    ComboList const &comboList = ComboManager::instance().comboListRef();
-    bool const result = (0 == QFileInfo(path).suffix().compare("csv", Qt::CaseInsensitive)) ?
-        comboList.exportToCsvFile(path, &errMsg) : comboList.save(path, false, &errMsg);
+    bool const result = comboList.exportToFile(path, &errMsg);
     if (!result) {
         globals::debugLog().addError(errMsg);
         QMessageBox::critical(this, tr("Error"), tr("Could not save the combo list file."));
@@ -674,6 +677,14 @@ void ComboTableWidget::onActionExportAllCombos() {
 
 //****************************************************************************************************************************************************
 // 
+//****************************************************************************************************************************************************
+void ComboTableWidget::onActionNewFromClipboard() {
+    newComboFromClipboard();
+}
+
+
+//****************************************************************************************************************************************************
+//
 //****************************************************************************************************************************************************
 void ComboTableWidget::onActionImportCombos() {
     this->runComboImportDialog();

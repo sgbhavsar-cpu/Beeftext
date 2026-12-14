@@ -145,6 +145,12 @@ add_executable(Beeftext WIN32 # GUI subsystem: no console window on launch
    LastUse/ComboLastUseFile.h
    LastUse/EmojiLastUseFile.cpp
    LastUse/EmojiLastUseFile.h
+   History/ClipboardHistory.cpp
+   History/ClipboardHistory.h
+   Rich/RichContent.cpp
+   Rich/RichContent.h
+   Rich/RichPanel.h
+   Rich/RichText.h
    Suggest/SuggestionPopup.cpp
    Suggest/SuggestionPopup.h
    Picker/PickerItemDelegate.cpp
@@ -208,5 +214,6 @@ target_link_libraries(Beeftext Qt6::Core)
 target_link_libraries(Beeftext Qt6::Gui)
 target_link_libraries(Beeftext Qt6::Widgets)
 target_link_libraries(Beeftext Qt6::Network)
+target_link_libraries(Beeftext Qt6::CorePrivate) # QZipReader / QZipWriter
 target_link_libraries(Beeftext XMiLib)
 target_link_libraries(Beeftext Winmm)

@@ -9,6 +9,8 @@
 
 #include "stdafx.h"
 #include "MainWindow.h"
+#include "History/ClipboardHistory.h"
+#include "Picker/PickerWindow.h"
 #include "Dialogs/AboutDialog.h"
 #include "Preferences/PreferencesDialog.h"
 #include "Preferences/PreferencesManager.h"
@@ -139,6 +141,14 @@ void MainWindow::setupSystemTrayIcon() {
 
     action = new QAction(tr("New Combo"), this);
     connect(action, &QAction::triggered, [this]() { ui_.frameCombos->comboTableWidget()->onActionNewCombo(); });
+    menu->addAction(action);
+
+    action = new QAction(tr("New Combo from Clipboard"), this);
+    connect(action, &QAction::triggered, []() { newComboFromClipboard(); });
+    menu->addAction(action);
+
+    action = new QAction(tr("Clipboard History"), this);
+    connect(action, &QAction::triggered, []() { showClipboardHistory(); });
     menu->addAction(action);
 
     action = new QAction(tr("New Group"), this);
@@ -327,7 +337,7 @@ void MainWindow::onActionBackup() {
     if (path.isEmpty())
         return;
     QString errMsg;
-    if (!ComboManager::instance().comboListRef().save(path, true, &errMsg))
+    if (!ComboManager::instance().comboListRef().saveArchive(path, true, &errMsg))
         QMessageBox::critical(this, tr("Error"), errMsg);
 }
 

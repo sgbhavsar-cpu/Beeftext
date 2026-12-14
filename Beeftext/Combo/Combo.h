@@ -19,6 +19,7 @@
 
 
 class Combo;
+class RichContent;
 
 
 typedef std::shared_ptr<Combo> SpCombo; ///< Type definition for shared pointer to Combo
@@ -70,6 +71,8 @@ public: // member functions
     bool isEnabled() const; ///< Check whether the combo is enabled
     bool isUsable() const; ///< Check if the combo is usable, i.e. if it is enabled and member of a group that is enabled.
     bool matchesForInput(QString const &input) const; ///< Check if the combo is a match for the given input
+    std::shared_ptr<RichContent> rich() const { return rich_; } ///< Rich content, null for a text combo
+    void setRich(std::shared_ptr<RichContent> const &rich); ///< Set the rich content
     bool isSecret() const; ///< Is the combo in a secret group
     QString displaySnippet() const; ///< The snippet, masked if the combo is secret
     qint32 useCount() const { return useCount_; } ///< Number of times the combo was expanded
@@ -89,6 +92,7 @@ public: // static functions
 
 private: // member functions
     void touch(); ///< set the modification date/time to now
+    bool performRichSubstitution(bool triggeredByPicker, QString const &typed); ///< Paste the rich content
 
 private: // data member
     QUuid uuid_; ///< The UUID of the combo
@@ -104,6 +108,7 @@ private: // data member
     QDateTime lastUseDateTime_; ///< The last use date/time
     qint32 useCount_ { 0 }; ///< See useCount()
     bool enabled_ { true }; ///< Is the combo enabled
+    std::shared_ptr<RichContent> rich_; ///< See rich()
 };
 
 

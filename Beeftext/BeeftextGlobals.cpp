@@ -109,6 +109,37 @@ ProcessListManager &excludedApplications() {
 
 
 //****************************************************************************************************************************************************
+// \return A reference to the list of applications in which rich snippets are pasted as plain text.
+//****************************************************************************************************************************************************
+ProcessListManager &plainTextApplications() {
+    static std::unique_ptr<ProcessListManager> manager;
+    if (manager)
+        return *manager;
+
+    manager = std::make_unique<ProcessListManager>(QObject::tr(R"(<html><head/><body><p>Rich snippets are pasted
+      as plain text in these applications.</p><p>List applications using their process name (e.g, notepad.exe).
+      Wildcards are accepted.</p></body></html>)"));
+    manager->setFilePath(QDir(appDataDir()).absoluteFilePath("plainTextApps.json"));
+    if (!manager->load())
+        manager->addProcesses({ "cmd.exe", "powershell.exe", "pwsh.exe", "WindowsTerminal.exe", "conhost.exe",
+            "mintty.exe", "putty.exe", "code.exe", "devenv.exe", "notepad++.exe" });
+    return *manager;
+}
+
+
+//****************************************************************************************************************************************************
+/// \param[in] richFirst Should the archive format be proposed first.
+/// \return The filter for the combo export dialog.
+//****************************************************************************************************************************************************
+QString exportFileDialogFilter(bool richFirst) {
+    QString const archive = QObject::tr("Beeftext archive, keeps rich content (*.zip)");
+    QString const json = QObject::tr("JSON for any Beeftext version, rich snippets as plain text (*.json)");
+    QString const csv = QObject::tr("CSV files (*.csv)");
+    return (richFirst ? QStringList { archive, json, csv } : QStringList { json, archive, csv }).join(";;");
+}
+
+
+//****************************************************************************************************************************************************
 /// \return true iff the application was compiled with Visual Studio.
 //****************************************************************************************************************************************************
 bool wasAppBuiltWithVisualStudio() {
@@ -343,7 +374,7 @@ QString jsonFileDialogFilter() {
 /// \return The filter for the JSON & CSV files dialog.
 //****************************************************************************************************************************************************
 QString jsonCsvFileDialogFilter() {
-    return QObject::tr("JSON & CSV files (*.json *.csv);;JSON files (*.json);;"
+    return QObject::tr("Combo files (*.json *.csv *.zip *.btbackup);;JSON files (*.json);;"
                        "CSV files (*.csv);;All files (*.*)");
 }
 

@@ -126,6 +126,8 @@ public: // member functions
     SpShortcut appEnableDisableShortcut() const; ///< Retrieve the shortcut to enable/disable the application.
     static SpShortcut defaultAppEnableDisableShortcut(); ///< Return the default combo shortcut to enable/disable the application.
     void setBeeftextEnabled(bool enabled) const; ///< Set if beeftext is enabled.
+    qint32 clipboardHistorySize() const; ///< Number of clipboard entries kept, 0 to turn the history off
+    void setClipboardHistorySize(qint32 value) const;
     bool beeftextEnabled() const; ///< Set if beeftext is enabled.
     void setUseLegacyCopyPaste(bool value) const; ///< Set he value for the 'Use legacy copy/paste' preference.
     bool useLegacyCopyPaste() const; ///< Get the value for the 'Use legacy copy/paste' preference.

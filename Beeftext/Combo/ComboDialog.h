@@ -18,6 +18,9 @@
 //****************************************************************************************************************************************************
 /// \brief A dialog class for creating and editing a combo
 //****************************************************************************************************************************************************
+class RichPanel;
+
+
 class ComboDialog : public QDialog {
 Q_OBJECT
 public:
@@ -42,6 +45,7 @@ private slots:
 private: // data members
     Ui::ComboDialog ui_ {}; ///< The GUI for the dialog
     SpCombo combo_ { nullptr }; ///< The combo
+    RichPanel *richPanel_ { nullptr }; ///< Null for a text combo
     ComboKeywordValidator validator_; ///< The validator for the keyword
 };
 

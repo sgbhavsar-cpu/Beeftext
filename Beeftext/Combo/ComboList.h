@@ -34,6 +34,7 @@ public: // type definitions
 
 public: // static data members
     static QString const defaultFileName; ///< The default name for combo list files
+    static qint32 constexpr richFileFormatVersionNumber = 11; ///< Only written if the list holds rich combos
     static qint32 constexpr fileFormatVersionNumber = 10; ///< The version number for the combo list file format
 
 public: // friends
@@ -73,10 +74,13 @@ public: // member functions
     const_reverse_iterator rbegin() const; ///< Returns a constant reverse iterator to the beginning of the list
     reverse_iterator rend(); ///< Returns a reverse iterator to the end of the list
     const_reverse_iterator rend() const; ///< Returns a constant reverse iterator to the end of the list
-    QJsonDocument toJsonDocument(bool includeGroups) const; ///< Export the Combo list to a JSon document
+    QJsonDocument toJsonDocument(bool includeGroups, bool asPlain = false) const; ///< Export the Combo list to a JSon document
     bool readFromJsonDocument(QJsonDocument const &doc, bool *outInOlderFileFormat = nullptr,
         QString *outErrorMsg = nullptr); ///< Read a combo list from a JSON document
-    bool save(QString const &path, bool saveGroups, QString *outErrorMessage = nullptr) const; ///< Save a combo list to a JSON file
+    bool save(QString const &path, bool saveGroups, QString *outErrorMessage = nullptr,
+        bool asPlain = false) const; ///< asPlain: format readable by older versions, no rich content
+    bool saveArchive(QString const &path, bool saveGroups, QString *outErrorMessage = nullptr) const; ///< Zip
+    bool exportToFile(QString const &path, QString *outErrorMessage = nullptr) const; ///< csv, zip or json
     bool exportToCsvFile(QString const &path, QString *outErrorMessage = nullptr) const; ///< Export a combo list to CSV file
     bool exportCheatSheet(QString const &path, QString *outErrorMessage = nullptr) const; ///< Export the combo list as a cheat sheet in CSV format
     bool load(QString const &path, bool *outInOlderFileFormat = nullptr, QString *outErrorMessage = nullptr); /// Load a combo list from a JSON file

@@ -24,6 +24,17 @@ PrefPaneAdvanced::PrefPaneAdvanced(QWidget *parent)
     : PrefPane(parent)
     , prefs_(PreferencesManager::instance()) {
     ui_.setupUi(this);
+    auto *buttonPlainTextApps = new QPushButton(tr("Plain Text Applications"), this);
+    ui_.horizontalLayout_6->addWidget(buttonPlainTextApps);
+    connect(buttonPlainTextApps, &QPushButton::clicked, this,
+        [this] { globals::plainTextApplications().runDialog(this); });
+    auto *spinHistory = new QSpinBox(this);
+    spinHistory->setRange(0, 200);
+    spinHistory->setValue(prefs_.clipboardHistorySize());
+    spinHistory->setSpecialValueText(tr("Off"));
+    ui_.horizontalLayout_6->addWidget(new QLabel(tr("Clipboard history size"), this));
+    ui_.horizontalLayout_6->addWidget(spinHistory);
+    connect(spinHistory, &QSpinBox::valueChanged, this, [this](int value) { prefs_.setClipboardHistorySize(value); });
     ui_.spinDelayBetweenKeystrokes->setRange(PreferencesManager::minDelayBetweenKeystrokesMs(), PreferencesManager::maxDelayBetweenKeystrokesMs());
     if (isInPortableMode())
         ui_.frameComboListFolder->setVisible(false);
